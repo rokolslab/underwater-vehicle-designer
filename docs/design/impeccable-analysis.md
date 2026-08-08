@@ -2,6 +2,8 @@
 
 Date: 2026-08-05
 
+Update 2026-08-08: CAD-lite viewport implemented the next 3D slice: browser-local viewport mode (`3D`, `Боковой вид`, `2D + 3D`), default first launch in `3D`, desktop-only split coercion, deterministic camera presets, reset/fit, viewport summary, Russian interaction hints, keyboard equivalents and WebGL context fallback status. The implementation intentionally avoids gizmos, direct 3D editing and project JSON persistence for viewport/camera state.
+
 Update 2026-08-06: UX-1 semantic foundation implemented the first accessibility/status slice: semantic status tokens, DOM status attributes/classes, no interactive descendants in `summary`, tokenized focus/disabled/touch-target states, equipment accessibility IDs, canvas-like surface descriptions, and rendering-local status colors. A later UX-1 workbench shell slice added the upper project toolbar, compact engineering summary, grouped hull/method/calculation controls, clearer workbench zones, and targeted DOM/Playwright/encoding coverage. Remaining roadmap items from this audit still include equipment selection/diagnostic queue, CAD-lite viewport controls, mobile flow, and public hero refinements.
 
 Scope: read-only design critique, technical audit, detector classification, and planning input for future AI Factory plans. Product code was not changed.

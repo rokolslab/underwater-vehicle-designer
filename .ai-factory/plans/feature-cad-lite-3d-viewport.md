@@ -93,7 +93,7 @@ Rationale: План напрямую закрывает продуктовую r
   LOGGING REQUIREMENTS: DEBUG log keyboard command handling и reduced-motion branch; WARN log unsupported keys только в development-safe paths при необходимости; не логировать каждый repeated keydown на INFO.
 
 ### Phase 8: Tests И Verification Gates
-- [ ] Task 8: Добавить и обновить automated coverage для CAD-lite viewport contracts.
+- [x] Task 8: Добавить и обновить automated coverage для CAD-lite viewport contracts.
   Результат: обновить unit, DOM contract, persistence-boundary и Playwright e2e tests для mode switching, local preference, JSON non-persistence, camera controls, fallback, accessibility, mobile no-split behavior, selection preservation и feasible reduced-motion behavior.
   Файлы: `src/app/dom-contract.test.ts`, `src/app/projectProjection.test.ts`, `src/app/projectEvaluationRuntime.test.ts`, `src/modules/rendering/scene3d.test.ts`, `src/modules/rendering/viewSettings.test.ts`, `src/modules/ui/scene3dControls.test.ts`, новый `src/modules/ui/viewportModeControls.test.ts`, новый `src/app/viewportMode.test.ts`, `src/modules/persistence/project-json.test.ts`, `tests/e2e/import-export.spec.ts`, `scripts/check-encoding.mjs`.
   Ожидаемое поведение: tests явно assert, что `viewportMode`, camera preset/current camera и selection/hover отсутствуют в exported JSON; view-only actions не вызывают `deriveProject()`; desktop first launch is `3D`; local preference восстанавливается after reload; forced WebGL fallback не overwrites local preference; resize/section/mode switches preserve camera distance/orientation unless explicit fit/reset; mobile не имеет split view и horizontal overflow; WebGL unavailable state оставляет side view usable.
@@ -102,7 +102,7 @@ Rationale: План напрямую закрывает продуктовую r
   Verification commands: `npm run check:encoding`, `npx vitest run src/app/dom-contract.test.ts src/app/projectProjection.test.ts src/app/projectEvaluationRuntime.test.ts src/modules/rendering/viewSettings.test.ts src/modules/rendering/scene3d.test.ts src/modules/ui/scene3dControls.test.ts src/modules/persistence/project-json.test.ts`, `npm run test:e2e`, `npm run test`, `npm run build`. Дополнительно выполнить targeted desktop/mobile viewport smoke для `3D`, `Боковой вид`, `2D + 3D`, WebGL fallback, keyboard controls и reduced-motion; если manual smoke недоступен, зафиксировать точный blocker в итоговой заметке.
 
 ### Phase 9: Documentation Checkpoint
-- [ ] Task 9: Обновить user, architecture и testing documentation под реализованное CAD-lite viewport behavior.
+- [x] Task 9: Обновить user, architecture и testing documentation под реализованное CAD-lite viewport behavior.
   Результат: задокументировать новые viewport modes, camera presets, fallback behavior, local-only viewport preference, JSON non-persistence, accessibility affordances, reduced-motion behavior и честные CAD-lite limitations.
   Файлы: `docs/ui-ux.md`, `docs/design/briefs/cad-lite-workbench-3d.md`, `docs/design/impeccable-analysis.md`, `DESIGN.md`, `docs/architecture.md`, `docs/data-and-export.md`, `docs/testing.md`, опционально `.ai-factory/ROADMAP.md` progress update после завершения реализации.
   Ожидаемое поведение: docs явно говорят, что продукт не является full CAD/CAE; active viewport mode/camera являются local UI state, а не project data; persistence `Scene3dSettings` остается ограниченным actual 3D display settings; WebGL fallback сохраняет 2D work available.

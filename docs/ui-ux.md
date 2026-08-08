@@ -12,7 +12,8 @@
 - данные ввода отделены от визуализаций и расчетных результатов;
 - каждая область может быть свернута через `Показать / Скрыть`;
 - экспортные кнопки расположены рядом с теми данными, которые они выгружают;
-- предупреждения компоновки видны в строках оборудования и в 2D/3D-представлениях.
+- предупреждения компоновки видны в строках оборудования и в 2D/3D-представлениях;
+- CAD-lite viewport остается inspect-средой, а не полноценным CAD/CAE редактором.
 
 ## Semantic UI Foundation
 
@@ -43,7 +44,7 @@ Accessibility foundation in this increment:
 - status and issue text are linked to equipment rows with `aria-describedby`;
 - current canvas-like surfaces have local textual descriptions.
 
-Non-goals for this increment: workbench shell redesign, CAD-lite viewport controls, mobile-specific flow, public hero redesign, framework change, formulas, `ProjectInputs`, JSON schema, and migrations.
+Non-goals for this increment: workbench shell redesign, public hero redesign, framework change, formulas, `ProjectInputs`, JSON schema, migrations and full CAD editing tools.
 
 ## Equipment Selection and Diagnostics
 
@@ -77,14 +78,15 @@ Workbench теперь имеет явный desktop shell:
 | Project toolbar | JSON project operations, reset and anchors to workbench zones |
 | Engineering summary | Compact read-only overview from current inputs/evaluation |
 | `Размерения` | Основные параметры корпуса, метода и расчетных настроек |
+| `Viewport` | Browser-local переключатель `3D`, `Боковой вид`, `2D + 3D` |
 | `Боковой вид` | 2D-профиль, сетка, точки, SVG export |
-| `3D корпус` | Three.js-просмотр и сечения |
+| `3D корпус` | Three.js-просмотр, camera presets и сечения |
 | `Оборудование` | Добавление и редактирование объектов внутри корпуса |
 | `Баланс` | Масса, плавучесть, ЦТ, ЦВ и плечо |
 | `Теоретический чертеж` | Судостроительные проекции корпуса |
 | `Параметрические точки профиля` | Таблица станций и CSV export |
 
-`Боковой вид` и `3D корпус` расположены рядом на широком экране. На узких экранах панели складываются в одну колонку.
+Первый запуск открывает `3D`. Последний выбранный viewport mode восстанавливается из `localStorage`, но не входит в project JSON и не является dirty project state. `2D + 3D` доступен только на desktop ширине; на узком экране split runtime-coerced к single-pane mode без перезаписи сохраненного preference.
 
 ## Размерения
 
@@ -131,7 +133,7 @@ Controls:
 
 ## 3D корпус
 
-Панель построена на Three.js.
+Панель построена на Three.js и работает как CAD-lite inspect viewport. Она помогает воспроизвести ракурс и исследовать корпус/оборудование, но не предоставляет gizmo, drag/resize, direct 3D editing или полноценные CAD/CAE операции.
 
 | Control | Values | Effect |
 | --- | --- | --- |
@@ -141,10 +143,17 @@ Controls:
 | `X` | число, м | Положение поперечного сечения |
 | `Плоскость` | `XY`, `XZ` | Продольная секущая плоскость |
 | `Смещение` | число, м | Смещение продольной плоскости |
+| `Сбоку`, `Сверху`, `Спереди`, `Изометрия` | standard views | Детерминированные camera presets для Body XZ/XY/YZ и исходной изометрии |
+| `Reset camera` | button | Возвращает изометрию и fit текущей модели |
+| `Fit model` | button | Кадрирует текущий корпус без изменения project state |
 
-Сечения доступны в обоих режимах отображения и задаются в Body: `X ∈ [-L/2,+L/2]`, плоскость `XY` означает `z = offset`, `XZ` — `y = offset`. Clipping сохраняет половины `x <= offset`, `z <= offset` или `y <= offset` соответственно; пределы offset используют `H/2` для `XY` и `B/2` для `XZ`. Оси в сцене подписаны: X — нос, Y — правый борт, Z — вниз.
+Сечения доступны в обоих режимах отображения и задаются в Body: `X ∈ [-L/2,+L/2]`, плоскость `XY` означает `z = offset`, `XZ` — `y = offset`. Clipping сохраняет половины `x <= offset`, `z <= offset` или `y <= offset` соответственно; пределы offset используют `H/2` для `XY` и `B/2` для `XZ`. Section-dependent inputs отключаются, когда соответствующий тип сечения не активен. Оси в сцене подписаны: X — нос, Y — правый борт, Z — вниз.
 
-При раскрытии свернутой панели приложение вызывает resize 3D-сцены, чтобы canvas получил актуальные размеры.
+Viewport summary показывает текущий mode, активное сечение и численную прозрачность. Клавиатурные equivalents: стрелки вращают сцену, `+`/`-` меняют масштаб, `0` сбрасывает камеру, `F` кадрирует модель. При `prefers-reduced-motion` камера не анимируется: переходы instant.
+
+При раскрытии свернутой панели или переключении viewport mode приложение вызывает resize/rerender существующих adapters без повторного `deriveProject()`. Resize, смена section и переключение viewport не сбрасывают пользовательскую camera distance/orientation; auto-fit выполняется при первом hull render, изменении geometry signature или явном `Fit model`/`Reset camera`.
+
+Если WebGL недоступен или контекст потерян, показывается русское status-сообщение (`role="status"`, `aria-live="polite"`). 2D, таблицы и exports остаются доступными. Context restore показывает recoverable status и переиспользует последний render input без dump полного `ProfileSnapshot`.
 
 ## Оборудование
 

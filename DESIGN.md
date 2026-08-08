@@ -116,7 +116,7 @@ The palette combines deep marine framing with quiet paper work surfaces and a li
 
 The current layout is desktop-first but responsive: a two-column hero collapses to one column, 2D/3D panels sit side by side on wide screens and stack below `1220px`, form grids reduce from six columns to four, two, then one column.
 
-Workbench panels are first-level and collapsible. UX-1 workbench shell now adds an upper project toolbar, compact engineering summary, explicit workbench zones, grouped hull controls, and local zone headings for viewport, equipment, diagnostics, export, and data. The layout remains desktop-first and responsive; future work should refine interaction depth without hiding critical engineering inputs or implying CAD-lite capability.
+Workbench panels are first-level and collapsible. UX-1 workbench shell now adds an upper project toolbar, compact engineering summary, explicit workbench zones, grouped hull controls, and local zone headings for viewport, equipment, diagnostics, export, and data. The CAD-lite viewport increment adds a browser-local `3D` / `Боковой вид` / `2D + 3D` switcher, camera preset buttons, visible viewport summary, WebGL fallback status and keyboard equivalents. The layout remains desktop-first and responsive; split view is desktop-only and must not imply full CAD/CAE editing.
 
 ## Elevation & Depth
 
@@ -148,6 +148,13 @@ Shapes are precise and slightly technical: small-radius buttons and chips, mediu
 - Native number/select/range controls are retained.
 - Labels include units and coordinate directions where relevant.
 - Focus uses cyan/teal outline and box-shadow treatment.
+
+### CAD-lite Viewport
+- Default first launch is `3D`; the last viewport mode is local browser preference only.
+- `2D + 3D` is a desktop inspection layout, not a resizable CAD split pane.
+- Camera controls use plain buttons (`Сбоку`, `Сверху`, `Спереди`, `Изометрия`, `Reset camera`, `Fit model`) rather than gizmos or fake CAD tools.
+- The 3D scene remains an inspect viewport: orbit/zoom/presets/sections, no direct 3D editing.
+- WebGL unavailable/context loss states must keep 2D and exports visibly usable.
 
 ### Statuses
 - Equipment status uses row background, left accent, badge, and textual issues.

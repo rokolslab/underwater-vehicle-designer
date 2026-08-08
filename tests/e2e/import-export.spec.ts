@@ -21,6 +21,11 @@ async function enableE2EHooks(page: Page): Promise<void> {
   });
 }
 
+async function selectViewportMode(page: Page, label: "3D" | "Боковой вид" | "2D + 3D"): Promise<void> {
+  await page.getByRole("button", { name: label }).click();
+  await expect(page.locator("#viewport-summary")).toContainText(label);
+}
+
 const importedProject = {
   schemaVersion: 2,
   coordinateSystem: "SNAME_NED_BODY_CENTER_V1",
@@ -170,6 +175,9 @@ test("workbench shell показывает toolbar, сводку и grouped cont
   await expect(controls.getByText("Расчётные настройки")).toBeVisible();
   await expect(controls.locator("#download-project-json")).toHaveCount(0);
 
+  await expect(page.locator("#viewport-summary")).toContainText("3D");
+  await expect(page.locator("#hull-scene-3d")).toBeVisible();
+  await selectViewportMode(page, "Боковой вид");
   await expect(page.locator(".drawing-panel").locator("#download-svg")).toBeVisible();
   await expect(page.locator(".theoretical-drawing-band").locator("#download-theoretical-drawing-svg")).toBeVisible();
   await expect(page.locator(".data-band").locator("#download-csv")).toBeVisible();
@@ -180,6 +188,7 @@ test("workbench shell показывает toolbar, сводку и grouped cont
 
 test("SVG, CSV и теоретический SVG экспортируются из видимого UI", async ({ page }) => {
   await page.goto("/");
+  await selectViewportMode(page, "2D + 3D");
   await expect(page.locator("#profile-canvas")).toBeVisible();
   await expect(page.locator("#hull-scene-3d")).toBeVisible();
   await expect(page.locator("#theoretical-drawing-canvas")).toBeVisible();
@@ -215,8 +224,9 @@ test("mobile viewport сохраняет доступность основных
   await expect(page.locator("#download-project-json")).toBeVisible();
   await expect(page.locator("#summary-dimensions")).toBeVisible();
   await expect(page.locator("#add-equipment")).toBeVisible();
-  await expect(page.locator("#profile-canvas")).toBeVisible();
   await expect(page.locator("#hull-scene-3d")).toBeVisible();
+  await selectViewportMode(page, "Боковой вид");
+  await expect(page.locator("#profile-canvas")).toBeVisible();
 
   await page.locator("#add-equipment").click();
   await expect(page.locator("#equipment-list [data-equipment-id]")).toHaveCount(1);
@@ -238,6 +248,7 @@ test("equipment row click selection синхронизирует inspector и 2D
 test("canvas click selection выбирает оборудование по координатам и проверяет выбранный equipmentId", async ({ page }) => {
   await enableE2EHooks(page);
   await page.goto("/");
+  await selectViewportMode(page, "Боковой вид");
   await importProject(page);
   await expect(page.locator('#equipment-list [data-equipment-id="equipment-1"]')).toBeVisible();
 
