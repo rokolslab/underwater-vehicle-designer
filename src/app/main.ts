@@ -22,6 +22,7 @@ import { makeDiagnosticsViewModel, renderDiagnostics } from "../modules/ui/diagn
 import { renderBalanceMetrics } from "../modules/ui/metrics";
 import { IMPORT_MIGRATION_UI_STATUS, IMPORT_SUCCESS_UI_STATUS, UI_STATUS_CLASS_NAMES, UI_STATUS_DATA_ATTRIBUTE, uiStatusClassName, uiStatusDataValue } from "../modules/ui/statusTokens";
 import { bindScene3dControls, readScene3dControls, updateScene3dControlBounds, writeScene3dControls, type Scene3dControlElements } from "../modules/ui/scene3dControls";
+import { applyViewportModeControls, bindViewportModeControls, type ViewportModeControlElements } from "../modules/ui/viewportModeControls";
 import { renderTable } from "../modules/ui/table";
 import { renderWorkbenchSummary } from "../modules/ui/workbenchSummary";
 import { writeIntegerInput, writeNumericInput, type ControlElements } from "../modules/ui/controls";
@@ -30,6 +31,7 @@ import { logger } from "../shared/logger";
 import { createProjectEvaluationRuntime, type ProjectEvaluationPublication } from "./projectEvaluationRuntime";
 import { prepareProjectImport, type PreparedProjectImportResult } from "./projectImport";
 import { inputsAndViewToSerializableProject, type ProjectViewState } from "./projectProjection";
+import { readStoredViewportMode, writeStoredViewportMode, type ViewportMode } from "./viewportMode";
 import {
   createDefaultInteractionState,
   selectEquipment,
@@ -78,6 +80,13 @@ const scene3dControls: Scene3dControlElements = {
   sectionX: requiredElement("#scene3d-section-x", HTMLInputElement),
   sectionPlane: requiredElement("#scene3d-section-plane", HTMLSelectElement),
   sectionOffset: requiredElement("#scene3d-section-offset", HTMLInputElement),
+};
+
+const viewportModeControls: ViewportModeControlElements = {
+  root: requiredElement("#visualization-panels", HTMLElement),
+  buttons: Array.from(document.querySelectorAll<HTMLButtonElement>("#viewport-mode-controls [data-viewport-mode]")),
+  drawingPanel: requiredElement("#side-viewport-panel", HTMLElement),
+  scene3dPanel: requiredElement("#scene3d-viewport-panel", HTMLElement),
 };
 
 const canvas = requiredElement("#profile-canvas", HTMLCanvasElement);
@@ -174,6 +183,16 @@ let resizeFrame: number | null = null;
 let projectImportRequestToken = 0;
 let interactionState: WorkbenchInteractionState = createDefaultInteractionState();
 let prevInteractionState: WorkbenchInteractionState = interactionState;
+let preferredViewportMode: ViewportMode = readStoredViewportMode();
+
+function viewportWidth(): number {
+  return window.matchMedia("(max-width: 899px)").matches ? Math.min(window.innerWidth, 899) : window.innerWidth;
+}
+
+function applyCurrentViewportMode(): void {
+  const appliedMode = applyViewportModeControls(viewportModeControls, preferredViewportMode, viewportWidth());
+  logger.debug("viewport mode applied", { requested: preferredViewportMode, normalized: appliedMode });
+}
 
 function scene3dBoundsFromSnapshot(snapshot: ProfileSnapshot) {
   return Object.freeze({
@@ -285,6 +304,8 @@ function scheduleRenderResize(): void {
     renderCurrentViewsForSize();
   });
 }
+
+applyCurrentViewportMode();
 
 const resizeObserver = typeof ResizeObserver === "undefined"
   ? null
@@ -545,7 +566,15 @@ bindScene3dControls(scene3dControls, () => {
   replaceProjectViewState({ ...projectViewState, scene3dSettings });
   projectEvaluationRuntime.rerender();
 });
-window.addEventListener("resize", scheduleRenderResize);
+bindViewportModeControls(viewportModeControls, (mode) => {
+  preferredViewportMode = writeStoredViewportMode(mode);
+  applyCurrentViewportMode();
+  scheduleRenderResize();
+});
+window.addEventListener("resize", () => {
+  applyCurrentViewportMode();
+  scheduleRenderResize();
+});
 window.addEventListener("beforeunload", () => {
   if (resizeFrame !== null) {
     window.cancelAnimationFrame(resizeFrame);

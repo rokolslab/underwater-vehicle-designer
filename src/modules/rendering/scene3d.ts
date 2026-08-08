@@ -6,7 +6,7 @@ import type { EquipmentItem } from "../equipment/model";
 import { logger } from "../../shared/logger";
 import { buildHullMeshData, hullMeshSignature, isSameHullMeshSignature, type HullMeshSignature } from "./mesh";
 import { createEquipmentMaterial, createEquipmentMesh, equipmentSignature } from "./equipment3d";
-import type { Scene3dSection, Scene3dSettings, SectionRetainedHalfSpace } from "./model";
+import type { Scene3dCameraPreset, Scene3dSection, Scene3dSettings, SectionRetainedHalfSpace } from "./model";
 import { defaultScene3dSettings } from "./viewSettings";
 import {
   bodyAxisToThree,
@@ -30,6 +30,11 @@ export interface HullScene3d {
     interaction?: HullScene3dInteractionState,
   ) => void;
   readonly setEquipmentInteractionState: (interaction: HullScene3dInteractionState) => void;
+  readonly setCameraPreset: (preset: Scene3dCameraPreset) => void;
+  readonly resetCamera: () => void;
+  readonly fitModel: () => void;
+  readonly orbitBy: (deltaRotationX: number, deltaRotationY: number) => void;
+  readonly zoomBy: (factor: number) => void;
   readonly resize: () => void;
   readonly dispose: () => void;
 }
@@ -38,6 +43,9 @@ interface HullScene3dCameraState {
   readonly position: { readonly x: number; readonly y: number; readonly z: number };
   readonly target: { readonly x: number; readonly y: number; readonly z: number };
   readonly distance: number;
+  readonly rotationX: number;
+  readonly rotationY: number;
+  readonly preset: Scene3dCameraPreset | "custom";
 }
 
 interface Scene3dE2EHooksWindow extends Window {
@@ -53,6 +61,7 @@ interface ViewState {
   rotationX: number;
   rotationY: number;
   distance: number;
+  preset: Scene3dCameraPreset | "custom";
   isDragging: boolean;
   activePointerId: number | null;
   lastPointerX: number;
@@ -65,6 +74,13 @@ const solidBodyOpacity = 0.9;
 const xrayWireOpacity = 0.44;
 const solidWireOpacity = 0.28;
 let axisSchemeLogged = false;
+
+export const scene3dCameraPresetRotations: Record<Scene3dCameraPreset, { readonly rotationX: number; readonly rotationY: number }> = Object.freeze({
+  side: Object.freeze({ rotationX: 0, rotationY: 0 }),
+  top: Object.freeze({ rotationX: -Math.PI / 2, rotationY: 0 }),
+  front: Object.freeze({ rotationX: 0, rotationY: Math.PI / 2 }),
+  isometry: Object.freeze({ rotationX: initialRotationX, rotationY: initialRotationY }),
+});
 
 function createGeometry(snapshot: ProfileSnapshot): THREE.BufferGeometry {
   const mesh = buildHullMeshData(snapshot);
@@ -158,7 +174,15 @@ function updateCamera(camera: THREE.PerspectiveCamera, viewState: ViewState): vo
   camera.updateProjectionMatrix();
 }
 
-function frameSnapshot(camera: THREE.PerspectiveCamera, viewState: ViewState, snapshot: ProfileSnapshot): void {
+type CameraFramingReason = "initial" | "geometryChanged" | "explicitFit" | "explicitReset";
+
+function frameSnapshot(
+  camera: THREE.PerspectiveCamera,
+  viewState: ViewState,
+  snapshot: ProfileSnapshot,
+  reason: CameraFramingReason,
+): void {
+  const previousDistance = viewState.distance;
   const maxSectionAxis = Math.max(
     snapshot.extents.maxRadius,
     snapshot.extents.maxHalfBreadthY,
@@ -173,12 +197,14 @@ function frameSnapshot(camera: THREE.PerspectiveCamera, viewState: ViewState, sn
   camera.near = Math.max(0.01, viewState.distance / 100);
   camera.far = viewState.distance * 20;
   updateCamera(camera, viewState);
-  logger.debug("[FIX] 3d camera framed to full hull", {
+  logger.debug("3d camera framing applied", {
+    reason,
     totalLength: snapshot.extents.totalLength,
     maxRadius: snapshot.extents.maxRadius,
     maxSectionAxis,
     aspect: camera.aspect,
-    distance: viewState.distance,
+    previousDistance,
+    nextDistance: viewState.distance,
   });
 }
 
@@ -302,6 +328,7 @@ export function createHullScene3d(container: HTMLElement): HullScene3d {
     rotationX: initialRotationX,
     rotationY: initialRotationY,
     distance: 6,
+    preset: "isometry",
     isDragging: false,
     activePointerId: null,
     lastPointerX: 0,
@@ -311,7 +338,7 @@ export function createHullScene3d(container: HTMLElement): HullScene3d {
   let currentSignature: HullMeshSignature | null = null;
   let currentEquipmentSignature: string | null = null;
   let localClippingPlanes: THREE.Plane[] = [];
-  let framedSnapshot: ProfileSnapshot | null = null;
+  let currentSnapshot: ProfileSnapshot | null = null;
   let worldClippingPlanes: THREE.Plane[] = [];
 
   scene.background = new THREE.Color(0xffffff);
@@ -333,16 +360,23 @@ export function createHullScene3d(container: HTMLElement): HullScene3d {
     renderer.render(scene, camera);
   }
 
+  function applySceneRotation(): void {
+    currentHull?.rotation.set(viewState.rotationX, viewState.rotationY, 0);
+    equipmentGroup.rotation.set(viewState.rotationX, viewState.rotationY, 0);
+    axisHelper.rotation.set(viewState.rotationX, viewState.rotationY, 0);
+    updateWorldClippingPlanes();
+  }
+
   function resize(): void {
     if (!renderer) return;
     const width = Math.max(1, container.clientWidth);
     const height = Math.max(1, container.clientHeight);
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
-    if (framedSnapshot) frameSnapshot(camera, viewState, framedSnapshot);
-    else updateCamera(camera, viewState);
+    const previousDistance = viewState.distance;
+    updateCamera(camera, viewState);
     draw();
-    logger.debug("3d scene resized", { width, height });
+    logger.debug("3d scene resized", { width, height, framingReason: "resizePreserve", previousDistance, nextDistance: viewState.distance });
   }
 
   function disposeCurrentHull(): void {
@@ -426,10 +460,7 @@ export function createHullScene3d(container: HTMLElement): HullScene3d {
           throw error;
         }
       }
-      equipmentGroup.rotation.x = viewState.rotationX;
-      equipmentGroup.rotation.y = viewState.rotationY;
-      axisHelper.rotation.x = viewState.rotationX;
-      axisHelper.rotation.y = viewState.rotationY;
+      applySceneRotation();
       currentEquipmentSignature = equipmentSignature(items, report);
       logger.debug("3d equipment meshes replaced", {
         count: items.length,
@@ -510,14 +541,14 @@ export function createHullScene3d(container: HTMLElement): HullScene3d {
       const group = new THREE.Group();
       group.add(body);
       group.add(wire);
-      group.rotation.x = viewState.rotationX;
-      group.rotation.y = viewState.rotationY;
+      group.rotation.set(viewState.rotationX, viewState.rotationY, 0);
       currentHull = group;
       currentSignature = hullMeshSignature(snapshot);
       hullGroup.add(group);
       updateWorldClippingPlanes();
-      framedSnapshot = snapshot;
-      frameSnapshot(camera, viewState, snapshot);
+      const framingReason: CameraFramingReason = currentSnapshot ? "geometryChanged" : "initial";
+      currentSnapshot = snapshot;
+      frameSnapshot(camera, viewState, snapshot, framingReason);
       logger.debug("3d hull mesh replaced", {
         points: snapshot.smoothPoints.length,
         totalLength: snapshot.extents.totalLength,
@@ -575,16 +606,27 @@ export function createHullScene3d(container: HTMLElement): HullScene3d {
     const dy = event.clientY - viewState.lastPointerY;
     viewState.lastPointerX = event.clientX;
     viewState.lastPointerY = event.clientY;
-    viewState.rotationY += dx * 0.008;
-    viewState.rotationX = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, viewState.rotationX + dy * 0.008));
-    currentHull.rotation.x = viewState.rotationX;
-    currentHull.rotation.y = viewState.rotationY;
-    equipmentGroup.rotation.x = viewState.rotationX;
-    equipmentGroup.rotation.y = viewState.rotationY;
-    axisHelper.rotation.x = viewState.rotationX;
-    axisHelper.rotation.y = viewState.rotationY;
-    updateWorldClippingPlanes();
+    orbitBy(dy * 0.008, dx * 0.008);
+  }
+
+  function orbitBy(deltaRotationX: number, deltaRotationY: number): void {
+    if (!renderer || !currentHull) {
+      logger.warn("3d camera command ignored", { command: "orbitBy", reason: renderer ? "missingSnapshot" : "rendererUnavailable" });
+      return;
+    }
+
+    const previous = { rotationX: viewState.rotationX, rotationY: viewState.rotationY, distance: viewState.distance };
+    viewState.rotationY += deltaRotationY;
+    viewState.rotationX = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, viewState.rotationX + deltaRotationX));
+    viewState.preset = "custom";
+    applySceneRotation();
     draw();
+    logger.debug("3d camera command applied", {
+      command: "orbitBy",
+      previous,
+      next: { rotationX: viewState.rotationX, rotationY: viewState.rotationY, distance: viewState.distance },
+      reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+    });
   }
 
   function onPointerUp(event: PointerEvent): void {
@@ -598,10 +640,87 @@ export function createHullScene3d(container: HTMLElement): HullScene3d {
 
   function onWheel(event: WheelEvent): void {
     event.preventDefault();
-    const factor = event.deltaY > 0 ? 1.08 : 0.92;
+    zoomBy(event.deltaY > 0 ? 1.08 : 0.92);
+  }
+
+  function zoomBy(factor: number): void {
+    if (!renderer) {
+      logger.warn("3d camera command ignored", { command: "zoomBy", reason: "rendererUnavailable" });
+      return;
+    }
+
+    const previous = { rotationX: viewState.rotationX, rotationY: viewState.rotationY, distance: viewState.distance };
     viewState.distance = Math.max(1, Math.min(viewState.distance * factor, 200));
     updateCamera(camera, viewState);
     draw();
+    logger.debug("3d camera command applied", {
+      command: "zoomBy",
+      previous,
+      next: { rotationX: viewState.rotationX, rotationY: viewState.rotationY, distance: viewState.distance },
+      reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+    });
+  }
+
+  function setCameraPreset(preset: Scene3dCameraPreset): void {
+    if (!renderer || !currentHull) {
+      logger.warn("3d camera command ignored", { command: "setCameraPreset", preset, reason: renderer ? "missingSnapshot" : "rendererUnavailable" });
+      return;
+    }
+
+    const previous = { rotationX: viewState.rotationX, rotationY: viewState.rotationY, distance: viewState.distance };
+    const rotation = scene3dCameraPresetRotations[preset];
+    viewState.rotationX = rotation.rotationX;
+    viewState.rotationY = rotation.rotationY;
+    viewState.preset = preset;
+    applySceneRotation();
+    draw();
+    logger.debug("3d camera command applied", {
+      command: "setCameraPreset",
+      preset,
+      previous,
+      next: { rotationX: viewState.rotationX, rotationY: viewState.rotationY, distance: viewState.distance },
+      reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+    });
+  }
+
+  function fitModel(): void {
+    if (!renderer || !currentSnapshot) {
+      logger.warn("3d camera command ignored", { command: "fitModel", reason: renderer ? "missingSnapshot" : "rendererUnavailable" });
+      return;
+    }
+
+    const previous = { rotationX: viewState.rotationX, rotationY: viewState.rotationY, distance: viewState.distance };
+    frameSnapshot(camera, viewState, currentSnapshot, "explicitFit");
+    draw();
+    logger.debug("3d camera command applied", {
+      command: "fitModel",
+      previous,
+      next: { rotationX: viewState.rotationX, rotationY: viewState.rotationY, distance: viewState.distance },
+      fitBounds: {
+        totalLength: currentSnapshot.extents.totalLength,
+        maxHalfBreadthY: currentSnapshot.extents.maxHalfBreadthY,
+        maxHalfHeightZ: currentSnapshot.extents.maxHalfHeightZ,
+      },
+      reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+    });
+  }
+
+  function resetCamera(): void {
+    if (!renderer || !currentSnapshot) {
+      logger.warn("3d camera command ignored", { command: "resetCamera", reason: renderer ? "missingSnapshot" : "rendererUnavailable" });
+      return;
+    }
+
+    setCameraPreset("isometry");
+    const previous = { rotationX: viewState.rotationX, rotationY: viewState.rotationY, distance: viewState.distance };
+    frameSnapshot(camera, viewState, currentSnapshot, "explicitReset");
+    draw();
+    logger.debug("3d camera command applied", {
+      command: "resetCamera",
+      previous,
+      next: { rotationX: viewState.rotationX, rotationY: viewState.rotationY, distance: viewState.distance },
+      reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+    });
   }
 
   container.addEventListener("pointerdown", onPointerDown);
@@ -642,6 +761,9 @@ export function createHullScene3d(container: HTMLElement): HullScene3d {
       position: Object.freeze({ x: camera.position.x, y: camera.position.y, z: camera.position.z }),
       target: Object.freeze({ x: viewState.target.x, y: viewState.target.y, z: viewState.target.z }),
       distance: viewState.distance,
+      rotationX: viewState.rotationX,
+      rotationY: viewState.rotationY,
+      preset: viewState.preset,
     });
   }
 
@@ -658,6 +780,11 @@ export function createHullScene3d(container: HTMLElement): HullScene3d {
     failureReason: rendererResult.failureReason,
     render,
     setEquipmentInteractionState,
+    setCameraPreset,
+    resetCamera,
+    fitModel,
+    orbitBy,
+    zoomBy,
     resize,
     dispose,
   };

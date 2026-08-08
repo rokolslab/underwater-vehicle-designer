@@ -30,6 +30,10 @@ const requiredIds = [
   "summary-constraints",
   "summary-balance",
   "project-import-notice",
+  "viewport-mode-controls",
+  "visualization-panels",
+  "side-viewport-panel",
+  "scene3d-viewport-panel",
   "equipment-inspector",
   "diagnostics-panel",
   "diagnostics-queue",
@@ -71,8 +75,8 @@ describe("app DOM contract", () => {
     expect(html).toContain("Диагностика и equipment-only баланс");
     expect(html).toContain("Координаты станций расчетного профиля");
     expect(html).toContain('<details class="control-panel panel-details" open>');
-    expect(html).toContain('<details class="drawing-panel panel-details" open>');
-    expect(html).toContain('<details class="scene3d-panel panel-details" open>');
+    expect(html).toContain('<details id="side-viewport-panel" class="drawing-panel panel-details" open hidden>');
+    expect(html).toContain('<details id="scene3d-viewport-panel" class="scene3d-panel panel-details" open>');
     expect(html).toContain('<details class="equipment-band panel-details" open>');
     expect(html).toContain('<details class="balance-band panel-details">');
     expect(html).toContain('<details class="theoretical-drawing-band panel-details" open>');
@@ -111,6 +115,20 @@ describe("app DOM contract", () => {
     expect(html).not.toContain("orientation-cube");
     expect(html).not.toContain("camera-preset");
     expect(html).not.toContain("selectedEquipmentId");
+  });
+
+  it("exposes switchable viewport modes without adding persisted project fields", () => {
+    const html = readFileSync("index.html", "utf8");
+    const main = readFileSync("src/app/main.ts", "utf8");
+
+    expect(html).toContain('id="viewport-mode-controls" class="viewport-mode-controls" aria-label="Режим viewport"');
+    expect(html).toContain('data-viewport-mode="3d" aria-pressed="true">3D</button>');
+    expect(html).toContain('data-viewport-mode="side" aria-pressed="false">Боковой вид</button>');
+    expect(html).toContain('data-viewport-mode="split" aria-pressed="false">2D + 3D</button>');
+    expect(html).toContain('id="visualization-panels" class="visualization-panels" data-viewport-mode="3d" data-viewport-preference="3d"');
+    expect(main).toContain("readStoredViewportMode");
+    expect(main).toContain("writeStoredViewportMode");
+    expect(main).not.toContain("viewportMode:");
   });
 
   it("keeps engineering exports near their owning workbench surfaces", () => {
@@ -269,7 +287,9 @@ describe("app DOM contract", () => {
     expect(main).toContain("window.requestAnimationFrame");
     expect(main).toContain("new ResizeObserver");
     expect(main).toContain("resizeObserver?.disconnect()");
-    expect(main).toContain('window.addEventListener("resize", scheduleRenderResize)');
+    expect(main).toContain('window.addEventListener("resize", () => {');
+    expect(main).toContain("applyCurrentViewportMode();");
+    expect(main).toContain("scheduleRenderResize();");
   });
 
   it("keeps canonical project ownership out of DOM round-trips", () => {
