@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { updateScene3dControlBounds, type Scene3dControlElements } from "./scene3dControls";
+import { updateScene3dControlBounds, updateScene3dSectionControlState, type Scene3dControlElements } from "./scene3dControls";
 
 describe("3d scene controls", () => {
   it("sets signed Body X and xy offset bounds by height", () => {
@@ -26,5 +26,30 @@ describe("3d scene controls", () => {
 
     expect(sectionOffset.min).toBe("-1.8");
     expect(sectionOffset.max).toBe("1.8");
+  });
+
+  it("enables only controls required by active section type", () => {
+    const sectionX = { disabled: false } as HTMLInputElement;
+    const sectionPlane = { value: "xy", disabled: false } as HTMLSelectElement;
+    const sectionOffset = { disabled: false } as HTMLInputElement;
+    const sectionType = { value: "disabled" } as HTMLSelectElement;
+    const elements = { sectionType, sectionX, sectionPlane, sectionOffset } as Scene3dControlElements;
+
+    updateScene3dSectionControlState(elements);
+    expect(sectionX.disabled).toBe(true);
+    expect(sectionPlane.disabled).toBe(true);
+    expect(sectionOffset.disabled).toBe(true);
+
+    sectionType.value = "crossSectionX";
+    updateScene3dSectionControlState(elements);
+    expect(sectionX.disabled).toBe(false);
+    expect(sectionPlane.disabled).toBe(true);
+    expect(sectionOffset.disabled).toBe(true);
+
+    sectionType.value = "longitudinalPlane";
+    updateScene3dSectionControlState(elements);
+    expect(sectionX.disabled).toBe(true);
+    expect(sectionPlane.disabled).toBe(false);
+    expect(sectionOffset.disabled).toBe(false);
   });
 });

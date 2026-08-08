@@ -19,6 +19,13 @@ export interface HullScene3dInteractionState {
   readonly hoveredEquipmentId: string | null;
 }
 
+export type HullScene3dStatus = "available" | "unavailable" | "contextLost" | "contextRestored";
+
+export interface HullScene3dStatusEventDetail {
+  readonly status: HullScene3dStatus;
+  readonly reason: string | null;
+}
+
 export interface HullScene3d {
   readonly isAvailable: boolean;
   readonly failureReason: string | null;
@@ -285,6 +292,7 @@ function applyViewSettings(
 export function createHullScene3d(container: HTMLElement): HullScene3d {
   const rendererResult = createRenderer(container);
   const renderer = rendererResult.renderer;
+  let isContextLost = false;
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 1000);
   const bodyMaterial = new THREE.MeshStandardMaterial({
@@ -340,6 +348,19 @@ export function createHullScene3d(container: HTMLElement): HullScene3d {
   let localClippingPlanes: THREE.Plane[] = [];
   let currentSnapshot: ProfileSnapshot | null = null;
   let worldClippingPlanes: THREE.Plane[] = [];
+  let lastRenderInput: {
+    readonly snapshot: ProfileSnapshot;
+    readonly equipment: readonly EquipmentItem[];
+    readonly settings: Scene3dSettings;
+    readonly report?: EquipmentConstraintReport;
+    readonly interaction?: HullScene3dInteractionState;
+  } | null = null;
+
+  function dispatchStatus(status: HullScene3dStatus, reason: string | null): void {
+    container.dispatchEvent(new CustomEvent<HullScene3dStatusEventDetail>("uvd:scene3d-status", {
+      detail: { status, reason },
+    }));
+  }
 
   scene.background = new THREE.Color(0xffffff);
   scene.add(hullGroup);
@@ -356,7 +377,7 @@ export function createHullScene3d(container: HTMLElement): HullScene3d {
   scene.add(fillLight);
 
   function draw(): void {
-    if (!renderer) return;
+    if (!renderer || isContextLost) return;
     renderer.render(scene, camera);
   }
 
@@ -572,6 +593,8 @@ export function createHullScene3d(container: HTMLElement): HullScene3d {
     interaction?: HullScene3dInteractionState,
   ): void {
     if (!renderer) return;
+    lastRenderInput = { snapshot, equipment, settings, report, interaction };
+    if (isContextLost) return;
     applyViewSettings(bodyMaterial, wireMaterial, settings);
     updateClippingPlanes(settings);
     const nextSignature = hullMeshSignature(snapshot);
@@ -641,6 +664,77 @@ export function createHullScene3d(container: HTMLElement): HullScene3d {
   function onWheel(event: WheelEvent): void {
     event.preventDefault();
     zoomBy(event.deltaY > 0 ? 1.08 : 0.92);
+  }
+
+  function onKeyDown(event: KeyboardEvent): void {
+    const orbitStep = event.shiftKey ? 0.18 : 0.08;
+    if (event.key === "ArrowUp") {
+      event.preventDefault();
+      orbitBy(-orbitStep, 0);
+      logger.debug("3d keyboard camera command handled", { key: event.key, command: "orbitBy" });
+      return;
+    }
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      orbitBy(orbitStep, 0);
+      logger.debug("3d keyboard camera command handled", { key: event.key, command: "orbitBy" });
+      return;
+    }
+    if (event.key === "ArrowLeft") {
+      event.preventDefault();
+      orbitBy(0, -orbitStep);
+      logger.debug("3d keyboard camera command handled", { key: event.key, command: "orbitBy" });
+      return;
+    }
+    if (event.key === "ArrowRight") {
+      event.preventDefault();
+      orbitBy(0, orbitStep);
+      logger.debug("3d keyboard camera command handled", { key: event.key, command: "orbitBy" });
+      return;
+    }
+    if (event.key === "+" || event.key === "=") {
+      event.preventDefault();
+      zoomBy(0.92);
+      logger.debug("3d keyboard camera command handled", { key: event.key, command: "zoomBy" });
+      return;
+    }
+    if (event.key === "-" || event.key === "_") {
+      event.preventDefault();
+      zoomBy(1.08);
+      logger.debug("3d keyboard camera command handled", { key: event.key, command: "zoomBy" });
+      return;
+    }
+    if (event.key === "0") {
+      event.preventDefault();
+      resetCamera();
+      logger.debug("3d keyboard camera command handled", { key: event.key, command: "resetCamera" });
+      return;
+    }
+    if (event.key.toLowerCase() === "f") {
+      event.preventDefault();
+      fitModel();
+      logger.debug("3d keyboard camera command handled", { key: event.key, command: "fitModel" });
+    }
+  }
+
+  function onContextLost(event: Event): void {
+    event.preventDefault();
+    isContextLost = true;
+    dispatchStatus("contextLost", "webglcontextlost");
+    logger.warn("3d renderer context lost", { reason: "webglcontextlost" });
+  }
+
+  function onContextRestored(): void {
+    isContextLost = false;
+    dispatchStatus("contextRestored", "webglcontextrestored");
+    logger.info("3d renderer context restored");
+    if (lastRenderInput) {
+      logger.debug("3d renderer context restored with last render input", {
+        hasSnapshot: true,
+        equipmentCount: lastRenderInput.equipment.length,
+      });
+      render(lastRenderInput.snapshot, lastRenderInput.equipment, lastRenderInput.settings, lastRenderInput.report, lastRenderInput.interaction);
+    }
   }
 
   function zoomBy(factor: number): void {
@@ -728,6 +822,9 @@ export function createHullScene3d(container: HTMLElement): HullScene3d {
   container.addEventListener("pointerup", onPointerUp);
   container.addEventListener("pointercancel", onPointerUp);
   container.addEventListener("wheel", onWheel, { passive: false });
+  container.addEventListener("keydown", onKeyDown);
+  renderer?.domElement.addEventListener("webglcontextlost", onContextLost);
+  renderer?.domElement.addEventListener("webglcontextrestored", onContextRestored);
   resize();
   logger.debug("3d scene created", { hasRenderer: Boolean(renderer) });
 
@@ -737,6 +834,9 @@ export function createHullScene3d(container: HTMLElement): HullScene3d {
     container.removeEventListener("pointerup", onPointerUp);
     container.removeEventListener("pointercancel", onPointerUp);
     container.removeEventListener("wheel", onWheel);
+    container.removeEventListener("keydown", onKeyDown);
+    renderer?.domElement.removeEventListener("webglcontextlost", onContextLost);
+    renderer?.domElement.removeEventListener("webglcontextrestored", onContextRestored);
     disposeCurrentHull();
     disposeEquipmentMeshes();
     bodyMaterial.dispose();

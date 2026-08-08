@@ -69,7 +69,7 @@ Rationale: План напрямую закрывает продуктовую r
   LOGGING REQUIREMENTS: DEBUG log framing reason (`initial`, `geometryChanged`, `explicitFit`, `explicitReset`, `resizePreserve`) и previous/next distance; WARN log missing snapshot for explicit fit/reset; не логировать full `ProfileSnapshot`.
 
 ### Phase 5: Wiring В `main.ts` И Видимый Summary
-- [ ] Task 5: Подключить viewport mode, camera controls, section controls и summary через `main.ts` без расширения engineering state.
+- [x] Task 5: Подключить viewport mode, camera controls, section controls и summary через `main.ts` без расширения engineering state.
   Результат: bind viewport mode controls, standard view buttons, reset camera и fit model; обновить summary/readout для текущего viewport mode, active section и numeric opacity; отключать или скрывать section-dependent controls, когда section disabled; сохранить синхронизацию selection highlight в 2D и 3D.
   Файлы: `src/app/main.ts`, `src/modules/ui/scene3dControls.ts`, `src/modules/ui/workbenchSummary.ts` или новый `src/modules/ui/viewportSummary.ts`, `index.html`, `src/app/styles.css`.
   Ожидаемое поведение: mode/camera/section UI changes используют `projectEvaluationRuntime.rerender()` или adapter methods для view-only rendering; они не dispatch `ProjectCommand`; JSON import не перезаписывает local viewport mode; project reset сбрасывает project data и существующие persisted view settings, но не пишет viewport mode в JSON.
@@ -77,7 +77,7 @@ Rationale: План напрямую закрывает продуктовую r
   LOGGING REQUIREMENTS: DEBUG log bind lifecycle, section summary updates, disabled-control state и view-only rerenders; INFO log user-triggered camera reset/fit; не включать equipment internals кроме selected/hovered IDs, уже используемых для interaction diagnostics.
 
 ### Phase 6: WebGL Fallback И Context State
-- [ ] Task 6: Усилить WebGL unavailable и context-loss states structured 2D fallback.
+- [x] Task 6: Усилить WebGL unavailable и context-loss states structured 2D fallback.
   Результат: показать структурированное русское unavailable state при failure создания WebGL renderer или context loss; автоматически сохранять доступность `Боковой вид`; исключить blank 3D area; показать recoverable status при context restore.
   Файлы: `src/modules/rendering/scene3d.ts`, `src/app/main.ts`, `index.html`, `src/app/styles.css`, `src/app/dom-contract.test.ts`.
   Ожидаемое поведение: initial renderer failure показывает fallback и выбирает/сохраняет usable 2D access без перезаписи stored viewport preference; context lost вызывает browser-совместимый handling, останавливает drawing и обновляет status; context restored может rebuild или запросить clean rerender; export и 2D остаются доступны; failure state читается screen readers через `role="status"`/`aria-live`.
@@ -85,7 +85,7 @@ Rationale: План напрямую закрывает продуктовую r
   LOGGING REQUIREMENTS: WARN log renderer creation failure, context lost и failed restoration с reason; INFO log context restored/recovered; DEBUG log fallback mode transition и last render input reuse без dump full snapshots.
 
 ### Phase 7: Accessibility, Interaction Hints И Reduced Motion
-- [ ] Task 7: Добавить русские interaction hints и keyboard/text equivalents для 3D exploration.
+- [x] Task 7: Добавить русские interaction hints и keyboard/text equivalents для 3D exploration.
   Результат: заменить English pseudo-content hint на видимую русскую help; добавить keyboard-operable buttons или key handling для orbit/zoom/reset/fit/presets; обеспечить text equivalents для всех pointer-only actions; учитывать `prefers-reduced-motion`, избегая camera animations или используя instant transitions.
   Файлы: `index.html`, `src/app/styles.css`, `src/modules/rendering/scene3d.ts`, `src/modules/ui/scene3dControls.ts`, `scripts/check-encoding.mjs`, релевантные tests.
   Ожидаемое поведение: 3D area focusable только при полезной keyboard semantics; controls не размещаются внутри `<summary>`; statuses не color-only; hints объясняют, что это inspect viewport, а не CAD editor; при reduced motion нет animated fly-to.

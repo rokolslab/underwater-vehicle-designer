@@ -84,3 +84,18 @@ export function updateScene3dControlBounds(
     maxOffset,
   });
 }
+
+export function updateScene3dSectionControlState(elements: Scene3dControlElements): void {
+  const sectionType = elements.sectionType.value;
+  const isCrossSection = sectionType === "crossSectionX";
+  const isLongitudinal = sectionType === "longitudinalPlane";
+  elements.sectionX.disabled = !isCrossSection;
+  elements.sectionPlane.disabled = !isLongitudinal;
+  elements.sectionOffset.disabled = !isLongitudinal;
+  logger.debug("3d section controls enabled state updated", {
+    sectionType,
+    sectionXEnabled: isCrossSection,
+    sectionPlaneEnabled: isLongitudinal,
+    sectionOffsetEnabled: isLongitudinal,
+  });
+}

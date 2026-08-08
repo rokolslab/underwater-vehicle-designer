@@ -9,7 +9,7 @@ import { projectProfileInputsWithViewToProfileState } from "../application/proje
 import { createProjectStore } from "../application/project/store";
 import { renderCanvasProfile, renderCanvasInteractionOverlay, syncOverlayCanvasSize, createCanvasProfileScale, canvasToBodyXz, bodyXzToCanvas, hitTestEquipmentXz } from "../modules/rendering/canvas2d";
 import { renderTheoreticalDrawing } from "../modules/rendering/theoretical-drawing";
-import { createHullScene3d } from "../modules/rendering/scene3d";
+import { createHullScene3d, type HullScene3dStatusEventDetail } from "../modules/rendering/scene3d";
 import { defaultScene3dSettings, normalizeScene3dSettings } from "../modules/rendering/viewSettings";
 import { buildCsv } from "../modules/persistence/csv";
 import { buildProjectJson } from "../modules/persistence/project-json";
@@ -21,12 +21,13 @@ import { renderEquipmentInspector } from "../modules/ui/equipmentInspector";
 import { makeDiagnosticsViewModel, renderDiagnostics } from "../modules/ui/diagnostics";
 import { renderBalanceMetrics } from "../modules/ui/metrics";
 import { IMPORT_MIGRATION_UI_STATUS, IMPORT_SUCCESS_UI_STATUS, UI_STATUS_CLASS_NAMES, UI_STATUS_DATA_ATTRIBUTE, uiStatusClassName, uiStatusDataValue } from "../modules/ui/statusTokens";
-import { bindScene3dControls, readScene3dControls, updateScene3dControlBounds, writeScene3dControls, type Scene3dControlElements } from "../modules/ui/scene3dControls";
+import { bindScene3dControls, readScene3dControls, updateScene3dControlBounds, updateScene3dSectionControlState, writeScene3dControls, type Scene3dControlElements } from "../modules/ui/scene3dControls";
 import { applyViewportModeControls, bindViewportModeControls, type ViewportModeControlElements } from "../modules/ui/viewportModeControls";
 import { renderTable } from "../modules/ui/table";
 import { renderWorkbenchSummary } from "../modules/ui/workbenchSummary";
 import { writeIntegerInput, writeNumericInput, type ControlElements } from "../modules/ui/controls";
 import { geometryModePresentation, normalizeGeometryMode, type ProfileSnapshot } from "../modules/geometry/model";
+import type { Scene3dCameraPreset, Scene3dSettings } from "../modules/rendering/model";
 import { logger } from "../shared/logger";
 import { createProjectEvaluationRuntime, type ProjectEvaluationPublication } from "./projectEvaluationRuntime";
 import { prepareProjectImport, type PreparedProjectImportResult } from "./projectImport";
@@ -88,6 +89,10 @@ const viewportModeControls: ViewportModeControlElements = {
   drawingPanel: requiredElement("#side-viewport-panel", HTMLElement),
   scene3dPanel: requiredElement("#scene3d-viewport-panel", HTMLElement),
 };
+const viewportSummary = requiredElement("#viewport-summary", HTMLElement);
+const cameraPresetButtons = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-camera-preset]"));
+const resetCameraButton = requiredElement("#scene3d-reset-camera", HTMLButtonElement);
+const fitModelButton = requiredElement("#scene3d-fit-model", HTMLButtonElement);
 
 const canvas = requiredElement("#profile-canvas", HTMLCanvasElement);
 const overlayCanvas = requiredElement("#profile-canvas-overlay", HTMLCanvasElement);
@@ -141,6 +146,30 @@ if (!hullScene3d.isAvailable) {
   scene3dFallback.classList.remove("is-hidden");
 }
 
+function showScene3dFallback(message: string): void {
+  scene3dFallback.textContent = message;
+  scene3dFallback.classList.remove("is-hidden");
+}
+
+function hideScene3dFallback(message: string): void {
+  scene3dFallback.textContent = message;
+  scene3dFallback.classList.remove("is-hidden");
+}
+
+scene3dContainer.addEventListener("uvd:scene3d-status", (event) => {
+  const detail = (event as CustomEvent<HullScene3dStatusEventDetail>).detail;
+  if (detail.status === "contextLost") {
+    showScene3dFallback("3D-контекст потерян. Боковой вид, 2D-экспорт и данные проекта остаются доступны.");
+    logger.warn("3d fallback shown", { status: detail.status, reason: detail.reason });
+    return;
+  }
+
+  if (detail.status === "contextRestored") {
+    hideScene3dFallback("3D-контекст восстановлен. Если сцена не обновилась, используйте Fit model.");
+    logger.info("3d fallback recovered", { status: detail.status, reason: detail.reason });
+  }
+});
+
 interface UvdE2EHooksWindow extends Window {
   readonly __UVD_ENABLE_E2E_HOOKS__?: boolean;
   __UVD_E2E__?: {
@@ -191,7 +220,26 @@ function viewportWidth(): number {
 
 function applyCurrentViewportMode(): void {
   const appliedMode = applyViewportModeControls(viewportModeControls, preferredViewportMode, viewportWidth());
+  renderViewportSummary(projectViewState.scene3dSettings, appliedMode);
   logger.debug("viewport mode applied", { requested: preferredViewportMode, normalized: appliedMode });
+}
+
+function scene3dSectionSummary(settings: Scene3dSettings): string {
+  if (settings.section.type === "crossSectionX") return `поперечное X ${settings.section.x.toLocaleString("ru-RU")} м`;
+  if (settings.section.type === "longitudinalPlane") return `${settings.section.plane.toUpperCase()} ${settings.section.offset.toLocaleString("ru-RU")} м`;
+  return "нет";
+}
+
+function viewportModeLabel(mode: ViewportMode): string {
+  if (mode === "side") return "Боковой вид";
+  if (mode === "split") return "2D + 3D";
+  return "3D";
+}
+
+function renderViewportSummary(settings: Scene3dSettings, appliedMode = viewportModeControls.root.dataset.viewportMode as ViewportMode | undefined): void {
+  const mode = appliedMode === "side" || appliedMode === "split" || appliedMode === "3d" ? appliedMode : preferredViewportMode;
+  viewportSummary.textContent = `Viewport: ${viewportModeLabel(mode)}; сечение: ${scene3dSectionSummary(settings)}; прозрачность: ${settings.hullOpacity.toLocaleString("ru-RU")}`;
+  logger.debug("viewport summary updated", { viewportMode: mode, sectionType: settings.section.type, hullOpacity: settings.hullOpacity });
 }
 
 function scene3dBoundsFromSnapshot(snapshot: ProfileSnapshot) {
@@ -232,6 +280,8 @@ function renderPublication(publication: ProjectEvaluationPublication): void {
     replaceProjectViewState({ ...projectViewState, scene3dSettings });
     writeScene3dControls(scene3dControls, scene3dSettings);
   }
+  updateScene3dSectionControlState(scene3dControls);
+  renderViewportSummary(scene3dSettings);
 
   logger.debug("project evaluation rendered", {
     length: evaluation.hullGeometry.state.length,
@@ -564,12 +614,30 @@ bindScene3dControls(scene3dControls, () => {
   if (!publication) return;
   const scene3dSettings = normalizeScene3dSettings(readScene3dControls(scene3dControls), scene3dBoundsFromSnapshot(publication.evaluation.hullGeometry));
   replaceProjectViewState({ ...projectViewState, scene3dSettings });
+  updateScene3dSectionControlState(scene3dControls);
+  renderViewportSummary(scene3dSettings);
   projectEvaluationRuntime.rerender();
 });
 bindViewportModeControls(viewportModeControls, (mode) => {
   preferredViewportMode = writeStoredViewportMode(mode);
   applyCurrentViewportMode();
   scheduleRenderResize();
+});
+for (const button of cameraPresetButtons) {
+  button.addEventListener("click", () => {
+    const preset = button.dataset.cameraPreset;
+    if (preset !== "side" && preset !== "top" && preset !== "front" && preset !== "isometry") return;
+    hullScene3d.setCameraPreset(preset as Scene3dCameraPreset);
+    logger.info("3d camera preset selected", { preset });
+  });
+}
+resetCameraButton.addEventListener("click", () => {
+  hullScene3d.resetCamera();
+  logger.info("3d camera reset requested");
+});
+fitModelButton.addEventListener("click", () => {
+  hullScene3d.fitModel();
+  logger.info("3d camera fit requested");
 });
 window.addEventListener("resize", () => {
   applyCurrentViewportMode();

@@ -191,6 +191,7 @@
             <button class="viewport-mode-button" type="button" data-viewport-mode="side" aria-pressed="false">Боковой вид</button>
             <button class="viewport-mode-button" type="button" data-viewport-mode="split" aria-pressed="false">2D + 3D</button>
           </div>
+          <p id="viewport-summary" class="viewport-summary" aria-live="polite">Viewport: 3D; сечение: нет; прозрачность: 0,28</p>
           <div id="visualization-panels" class="visualization-panels" data-viewport-mode="3d" data-viewport-preference="3d">
           <details id="side-viewport-panel" class="drawing-panel panel-details" open hidden>
             <summary class="data-header">
@@ -257,10 +258,18 @@
                   <input id="scene3d-section-offset" type="number" inputmode="decimal" step="0.1" value="0" />
                 </label>
               </div>
+              <div class="scene3d-camera-controls" aria-label="Стандартные виды и камера 3D">
+                <button type="button" data-camera-preset="side">Сбоку</button>
+                <button type="button" data-camera-preset="top">Сверху</button>
+                <button type="button" data-camera-preset="front">Спереди</button>
+                <button type="button" data-camera-preset="isometry">Изометрия</button>
+                <button id="scene3d-reset-camera" type="button">Reset camera</button>
+                <button id="scene3d-fit-model" type="button">Fit model</button>
+              </div>
             </div>
-            <div id="hull-scene-3d" class="scene3d" aria-label="3D-модель корпуса" aria-describedby="scene3d-description"></div>
-            <p id="scene3d-description" class="surface-description">Интерактивная Three.js-сцена использует те же Body/SNAME-NED координаты и текущие настройки сечений.</p>
-            <div id="scene3d-fallback" class="scene3d-fallback ui-status--warning is-hidden" data-ui-status="warning" role="status">
+            <div id="hull-scene-3d" class="scene3d" tabindex="0" aria-label="3D-модель корпуса" aria-describedby="scene3d-description"></div>
+            <p id="scene3d-description" class="surface-description">Интерактивная Three.js-сцена использует те же Body/SNAME-NED координаты и текущие настройки сечений. Мышь: вращение и колесо масштаба. Клавиатура: стрелки вращают, +/− меняют масштаб, 0 сбрасывает камеру, F кадрирует модель.</p>
+            <div id="scene3d-fallback" class="scene3d-fallback ui-status--warning is-hidden" data-ui-status="warning" role="status" aria-live="polite">
               3D недоступен в этом браузере. 2D-визуализация и экспорт остаются доступными.
             </div>
           </details>
