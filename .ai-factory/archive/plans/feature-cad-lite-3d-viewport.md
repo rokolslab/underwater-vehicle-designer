@@ -1,3 +1,7 @@
+---
+archived: 2026-08-09
+---
+
 # План реализации: CAD-lite 3D viewport
 
 Ветка: feature/cad-lite-3d-viewport
