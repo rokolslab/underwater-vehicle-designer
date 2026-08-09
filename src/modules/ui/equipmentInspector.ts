@@ -3,6 +3,7 @@ import { equipmentIssues, equipmentStatus } from "../equipment/constraints";
 import type { EquipmentItem, EquipmentShape } from "../equipment/model";
 import { equipmentDisplacedVolume, equipmentVolume } from "../equipment/model";
 import { formatNumber } from "../../shared/format";
+import { renderEquipmentFormFields } from "./equipment";
 
 function constraintIssueDescription(reason: string): string {
   if (reason === "invalidEquipment") return "Данные оборудования некорректны. Проверьте название, массу, размеры и положение.";
@@ -26,6 +27,7 @@ export interface InspectorViewModel {
   readonly status?: string;
   readonly statusType?: "normal" | "warning" | "error" | "experimental";
   readonly issues?: readonly string[];
+  readonly item?: EquipmentItem;
 }
 
 function shapeLabel(shape: EquipmentShape): string {
@@ -92,7 +94,33 @@ export function makeInspectorViewModel(
     status: statusText(status),
     statusType: status === "ok" ? "normal" : status === "invalidEquipment" ? "error" : "warning",
     issues: issues.length > 0 ? issues.map((i) => constraintIssueDescription(i.reason)) : undefined,
+    item,
   };
+}
+
+function option(value: string, label: string, selected: boolean): string {
+  return `<option value="${value}"${selected ? " selected" : ""}>${label}</option>`;
+}
+
+function renderInspectorEditForm(item: EquipmentItem): string {
+  return `<form class="equipment-inspector-edit-grid" data-equipment-editor-id="${escapeHtml(item.id)}" aria-label="Редактирование выбранного оборудования">
+    <label><span>Наименование</span><input data-field="name" type="text" value="${escapeHtml(item.name)}" /></label>
+    <label><span>Форма</span><select data-field="shape">
+      ${option("sphere", "Сфера", item.shape === "sphere")}
+      ${option("cylinder", "Цилиндр", item.shape === "cylinder")}
+      ${option("box", "Блок", item.shape === "box")}
+    </select></label>
+    <label><span>Масса, кг</span><input data-field="massKg" type="number" inputmode="decimal" min="0.001" step="0.1" value="${item.massKg}" /></label>
+    <label><span>X, м → нос</span><input data-field="x" type="number" inputmode="decimal" step="0.1" value="${item.position.x}" /></label>
+    <label><span>Y, м → правый борт</span><input data-field="y" type="number" inputmode="decimal" step="0.1" value="${item.position.y}" /></label>
+    <label><span>Z, м → вниз</span><input data-field="z" type="number" inputmode="decimal" step="0.1" value="${item.position.z}" /></label>
+    <label><span>Ось цилиндра</span><select data-field="orientation">
+      ${option("x", "X — нос", item.orientation === "x")}
+      ${option("y", "Y — правый борт", item.orientation === "y")}
+      ${option("z", "Z — вниз", item.orientation === "z")}
+    </select></label>
+    ${renderEquipmentFormFields(item)}
+  </form>`;
 }
 
 function renderInspectorContent(vm: InspectorViewModel): string {
@@ -102,6 +130,7 @@ function renderInspectorContent(vm: InspectorViewModel): string {
 
   let html = '<div class="equipment-inspector-details">';
   html += `<h3 class="equipment-inspector-title">${escapeHtml(vm.name ?? "")}</h3>`;
+  if (vm.item) html += renderInspectorEditForm(vm.item);
 
   html += '<dl class="inspector-fields">';
 

@@ -17,7 +17,7 @@
 | Теоретический чертеж | `ProjectEvaluation.theoreticalDrawing` |
 | Constraints и balance results | `ProjectEvaluation.constraints` и `ProjectEvaluation.balance` |
 
-JSON export строится из свежих `ProjectInputs + ProjectViewState`. Derived `ProjectEvaluation` не входит в JSON и не является persisted source of truth. SVG/CSV/theoretical SVG используют последнюю successful publication, чтобы не смешивать geometry, reports и equipment из разных commits после derive failure.
+JSON export строится из свежих `ProjectInputs + ProjectViewState`. Derived `ProjectEvaluation` не входит в JSON и не является persisted source of truth. SVG/CSV/theoretical SVG используют последнюю successful publication, чтобы не смешивать geometry, reports и equipment из разных commits после derive failure. Все пользовательские export actions проходят через общий app-level dispatcher, который показывает `role="status"`/`aria-live` сообщение об успехе, недоступной publication или ошибке download.
 
 `viewportMode`, camera preset/current camera, selection и hover являются local UI/runtime state. Они не входят в `ProjectInputs`, `ProjectViewState`, `Scene3dSettings` или project JSON. JSON import не перезаписывает local viewport preference; project reset сбрасывает project data и persisted view settings, но не записывает viewport mode в JSON.
 
@@ -143,7 +143,7 @@ body.z = -old.y
 | `balanceSettings.waterDensityKgPerM3` | `> 0`, fallback на default воды |
 | `balanceSettings.gravityMPerS2` | `> 0`, fallback на default gravity |
 
-Ошибки JSON syntax, root type, schema version и отсутствие `project` возвращают `ok: false`.
+Ошибки JSON syntax, root type, schema version и отсутствие `project` возвращают `ok: false` и показываются в общем project operation status surface без обязательного `window.alert()` fallback.
 
 `waterDensityKgPerM3` доступен в UI, а `gravityMPerS2` остается скрытой настройкой проекта: импортированное положительное значение сохраняется через application workflow, экспорт и повторный импорт. Общий reset возвращает gravity к `DEFAULT_GRAVITY_M_PER_S2`.
 
@@ -194,7 +194,7 @@ Rows:
 
 ## Downloads
 
-`download.ts` создает временный `Blob` и `<a download>`, затем освобождает object URL. Все download calls проходят через один helper.
+`download.ts` создает временный `Blob` и `<a download>`, затем освобождает object URL. Все download calls проходят через один helper, а пользовательский результат операции отображается в общем status surface рядом с project toolbar и в compact summary.
 
 | Button | Filename | MIME |
 | --- | --- | --- |

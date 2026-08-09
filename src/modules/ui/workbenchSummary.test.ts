@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ProjectEvaluation, ProjectInputs } from "../../application/project/model";
 import type { EquipmentBalanceResult } from "../balance/model";
-import { makeWorkbenchSummaryViewModel, renderWorkbenchSummary } from "./workbenchSummary";
+import { makeWorkbenchSummaryViewModel, renderWorkbenchSummary, renderWorkbenchSummaryRuntimeState } from "./workbenchSummary";
 
 function element(): HTMLElement {
   const classes = new Set<string>();
@@ -100,6 +100,8 @@ function makeElements() {
     geometryMode: element(),
     stations: element(),
     equipmentCount: element(),
+    viewport: element(),
+    operationStatus: element(),
     constraints: element(),
     balance: element(),
   };
@@ -140,5 +142,19 @@ describe("workbench summary ui", () => {
     expect(elements.balance.textContent).toBe("Experimental: предупреждений 1");
     expect(elements.balance.classList.contains("ui-status--warning")).toBe(true);
     expect(elements.balance.getAttribute("data-ui-status")).toBe("warning");
+  });
+
+  it("renders adapter-level viewport and project operation status without recalculating engineering data", () => {
+    const elements = makeElements();
+
+    renderWorkbenchSummaryRuntimeState(elements, {
+      viewportText: "Боковой вид",
+      operationText: "SVG бокового вида сохранён.",
+      operationStatus: "normal",
+    });
+
+    expect(elements.viewport.textContent).toBe("Боковой вид");
+    expect(elements.operationStatus.textContent).toBe("SVG бокового вида сохранён.");
+    expect(elements.operationStatus.getAttribute("data-ui-status")).toBe("normal");
   });
 });

@@ -27,6 +27,8 @@ const requiredIds = [
   "summary-geometry-mode",
   "summary-stations",
   "summary-equipment-count",
+  "summary-viewport",
+  "summary-operation-status",
   "summary-constraints",
   "summary-balance",
   "project-import-notice",
@@ -277,7 +279,8 @@ describe("app DOM contract", () => {
   it("keeps static runtime status surfaces semantically marked", () => {
     const html = readFileSync("index.html", "utf8");
 
-    expect(html).toContain('id="project-import-notice" class="project-import-notice is-hidden" data-ui-status="normal"');
+    expect(html).toContain('id="project-import-notice" class="project-import-notice project-operation-status is-hidden" data-ui-status="normal"');
+    expect(html).toContain('id="summary-operation-status" class="summary-status ui-status--normal" data-ui-status="normal"');
     expect(html).toContain('class="experimental-pill ui-status--experimental" data-ui-status="experimental"');
   });
 

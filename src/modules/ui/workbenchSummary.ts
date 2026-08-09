@@ -17,8 +17,16 @@ export interface WorkbenchSummaryElements {
   readonly geometryMode: HTMLElement;
   readonly stations: HTMLElement;
   readonly equipmentCount: HTMLElement;
+  readonly viewport?: HTMLElement;
+  readonly operationStatus?: HTMLElement;
   readonly constraints: HTMLElement;
   readonly balance: HTMLElement;
+}
+
+export interface WorkbenchSummaryRuntimeState {
+  readonly viewportText: string;
+  readonly operationText: string;
+  readonly operationStatus: UiSemanticStatus;
 }
 
 export interface WorkbenchSummaryViewModel {
@@ -79,4 +87,15 @@ export function renderWorkbenchSummary(elements: WorkbenchSummaryElements, input
   elements.balance.textContent = viewModel.balanceText;
   applySummaryStatus(elements.constraints, viewModel.constraintsStatus);
   applySummaryStatus(elements.balance, viewModel.balanceStatus);
+}
+
+export function renderWorkbenchSummaryRuntimeState(
+  elements: WorkbenchSummaryElements,
+  state: WorkbenchSummaryRuntimeState,
+): void {
+  if (elements.viewport) elements.viewport.textContent = state.viewportText;
+  if (elements.operationStatus) {
+    elements.operationStatus.textContent = state.operationText;
+    applySummaryStatus(elements.operationStatus, state.operationStatus);
+  }
 }

@@ -20,11 +20,11 @@ import { renderEquipmentEditor, equipmentIdFromEvent, isEquipmentDeleteEvent, is
 import { renderEquipmentInspector } from "../modules/ui/equipmentInspector";
 import { makeDiagnosticsViewModel, renderDiagnostics } from "../modules/ui/diagnostics";
 import { renderBalanceMetrics } from "../modules/ui/metrics";
-import { IMPORT_MIGRATION_UI_STATUS, IMPORT_SUCCESS_UI_STATUS, UI_STATUS_CLASS_NAMES, UI_STATUS_DATA_ATTRIBUTE, uiStatusClassName, uiStatusDataValue } from "../modules/ui/statusTokens";
+import { IMPORT_MIGRATION_UI_STATUS, IMPORT_SUCCESS_UI_STATUS, UI_STATUS_CLASS_NAMES, UI_STATUS_DATA_ATTRIBUTE, uiStatusClassName, uiStatusDataValue, type UiSemanticStatus } from "../modules/ui/statusTokens";
 import { bindScene3dControls, readScene3dControls, updateScene3dControlBounds, updateScene3dSectionControlState, writeScene3dControls, type Scene3dControlElements } from "../modules/ui/scene3dControls";
 import { applyViewportModeControls, bindViewportModeControls, type ViewportModeControlElements } from "../modules/ui/viewportModeControls";
 import { renderTable } from "../modules/ui/table";
-import { renderWorkbenchSummary } from "../modules/ui/workbenchSummary";
+import { renderWorkbenchSummary, renderWorkbenchSummaryRuntimeState } from "../modules/ui/workbenchSummary";
 import { writeIntegerInput, writeNumericInput, type ControlElements } from "../modules/ui/controls";
 import { geometryModePresentation, normalizeGeometryMode, type ProfileSnapshot } from "../modules/geometry/model";
 import type { Scene3dCameraPreset, Scene3dSettings } from "../modules/rendering/model";
@@ -126,6 +126,8 @@ const workbenchSummary = {
   geometryMode: requiredElement("#summary-geometry-mode", HTMLElement),
   stations: requiredElement("#summary-stations", HTMLElement),
   equipmentCount: requiredElement("#summary-equipment-count", HTMLElement),
+  viewport: requiredElement("#summary-viewport", HTMLElement),
+  operationStatus: requiredElement("#summary-operation-status", HTMLElement),
   constraints: requiredElement("#summary-constraints", HTMLElement),
   balance: requiredElement("#summary-balance", HTMLElement),
 };
@@ -213,6 +215,9 @@ let projectImportRequestToken = 0;
 let interactionState: WorkbenchInteractionState = createDefaultInteractionState();
 let prevInteractionState: WorkbenchInteractionState = interactionState;
 let preferredViewportMode: ViewportMode = readStoredViewportMode();
+let appliedViewportMode: ViewportMode = preferredViewportMode;
+let latestProjectOperationText = "Готово";
+let latestProjectOperationStatus: UiSemanticStatus = "normal";
 
 function viewportWidth(): number {
   return window.matchMedia("(max-width: 899px)").matches ? Math.min(window.innerWidth, 899) : window.innerWidth;
@@ -220,8 +225,14 @@ function viewportWidth(): number {
 
 function applyCurrentViewportMode(): void {
   const appliedMode = applyViewportModeControls(viewportModeControls, preferredViewportMode, viewportWidth());
+  appliedViewportMode = appliedMode;
   renderViewportSummary(projectViewState.scene3dSettings, appliedMode);
-  logger.debug("viewport mode applied", { requested: preferredViewportMode, normalized: appliedMode });
+  renderWorkbenchSummaryRuntimeState(workbenchSummary, {
+    viewportText: viewportModeLabel(appliedMode),
+    operationText: latestProjectOperationText,
+    operationStatus: latestProjectOperationStatus,
+  });
+  logger.debug("viewport mode applied", { preferred: preferredViewportMode, applied: appliedMode, reason: preferredViewportMode === appliedMode ? "preferred" : "narrow-layout" });
 }
 
 function scene3dSectionSummary(settings: Scene3dSettings): string {
@@ -238,8 +249,26 @@ function viewportModeLabel(mode: ViewportMode): string {
 
 function renderViewportSummary(settings: Scene3dSettings, appliedMode = viewportModeControls.root.dataset.viewportMode as ViewportMode | undefined): void {
   const mode = appliedMode === "side" || appliedMode === "split" || appliedMode === "3d" ? appliedMode : preferredViewportMode;
-  viewportSummary.textContent = `Viewport: ${viewportModeLabel(mode)}; сечение: ${scene3dSectionSummary(settings)}; прозрачность: ${settings.hullOpacity.toLocaleString("ru-RU")}`;
+  const suppressed = preferredViewportMode === "split" && mode !== "split";
+  const sideHint = mode === "3d" ? "; для SVG бокового вида выберите «Боковой вид»" : "";
+  viewportSummary.textContent = `Viewport: ${viewportModeLabel(mode)}${suppressed ? " (2D + 3D недоступен на узком экране)" : ""}; сечение: ${scene3dSectionSummary(settings)}; прозрачность: ${settings.hullOpacity.toLocaleString("ru-RU")}${sideHint}`;
   logger.debug("viewport summary updated", { viewportMode: mode, sectionType: settings.section.type, hullOpacity: settings.hullOpacity });
+}
+
+function setProjectOperationStatus(message: string, status: UiSemanticStatus = "normal"): void {
+  latestProjectOperationText = message;
+  latestProjectOperationStatus = status;
+  projectImportNotice.replaceChildren(message);
+  projectImportNotice.classList.remove("is-hidden");
+  projectImportNotice.classList.remove(...UI_STATUS_CLASS_NAMES);
+  projectImportNotice.classList.add(uiStatusClassName(status));
+  projectImportNotice.setAttribute(UI_STATUS_DATA_ATTRIBUTE, uiStatusDataValue(status));
+  projectImportNotice.classList.toggle("project-import-notice--migration", status === "warning");
+  renderWorkbenchSummaryRuntimeState(workbenchSummary, {
+    viewportText: viewportModeLabel(appliedViewportMode),
+    operationText: message,
+    operationStatus: status,
+  });
 }
 
 function scene3dBoundsFromSnapshot(snapshot: ProfileSnapshot) {
@@ -273,6 +302,7 @@ function setInteractionState(
 function renderPublication(publication: ProjectEvaluationPublication): void {
   const { inputsSnapshot, evaluation } = publication;
   const currentInteraction = getInteractionState();
+  const equipmentFocusState = focusedEquipmentField();
   const scene3dBounds = scene3dBoundsFromSnapshot(evaluation.hullGeometry);
   updateScene3dControlBounds(scene3dControls, scene3dBounds);
   const scene3dSettings = normalizeScene3dSettings(projectViewState.scene3dSettings, scene3dBounds);
@@ -308,6 +338,7 @@ function renderPublication(publication: ProjectEvaluationPublication): void {
   renderTheoreticalDrawing(theoreticalDrawingCanvas, evaluation.theoreticalDrawing);
   renderEquipment(publication);
   renderEquipmentInspector(equipmentInspector, inputsSnapshot.equipment, currentInteraction.selectedEquipmentId, evaluation.constraints);
+  restoreEquipmentFocus(equipmentFocusState);
   renderDiagnostics(
     diagnosticsQueue,
     diagnosticsEmpty,
@@ -371,16 +402,18 @@ for (const details of panelDetails) {
   });
 }
 
-function focusedEquipmentField(): { id: string; field: string; selectionStart: number | null; selectionEnd: number | null } | null {
+function focusedEquipmentField(): { id: string; field: string; root: "inspector" | "list"; selectionStart: number | null; selectionEnd: number | null } | null {
   const active = document.activeElement;
   if (!(active instanceof HTMLInputElement || active instanceof HTMLSelectElement)) return null;
-  const row = active.closest<HTMLElement>("[data-equipment-id]");
+  const row = active.closest<HTMLElement>("[data-equipment-id], [data-equipment-editor-id]");
   const field = active.dataset.field;
-  if (!row?.dataset.equipmentId || !field) return null;
+  const id = row?.dataset.equipmentId ?? row?.dataset.equipmentEditorId;
+  if (!id || !field) return null;
 
   return {
-    id: row.dataset.equipmentId,
+    id,
     field,
+    root: active.closest("#equipment-inspector") ? "inspector" : "list",
     selectionStart: active instanceof HTMLInputElement ? active.selectionStart : null,
     selectionEnd: active instanceof HTMLInputElement ? active.selectionEnd : null,
   };
@@ -388,8 +421,10 @@ function focusedEquipmentField(): { id: string; field: string; selectionStart: n
 
 function restoreEquipmentFocus(focusState: ReturnType<typeof focusedEquipmentField>): void {
   if (!focusState) return;
-  const selector = `[data-equipment-id="${CSS.escape(focusState.id)}"] [data-field="${CSS.escape(focusState.field)}"]`;
-  const nextActive = equipmentList.querySelector<HTMLInputElement | HTMLSelectElement>(selector);
+  const root = focusState.root === "inspector" ? equipmentInspector : equipmentList;
+  const idAttribute = focusState.root === "inspector" ? "data-equipment-editor-id" : "data-equipment-id";
+  const selector = `[${idAttribute}="${CSS.escape(focusState.id)}"] [data-field="${CSS.escape(focusState.field)}"]`;
+  const nextActive = root.querySelector<HTMLInputElement | HTMLSelectElement>(selector);
   if (!nextActive) return;
 
   nextActive.focus({ preventScroll: true });
@@ -400,15 +435,37 @@ function restoreEquipmentFocus(focusState: ReturnType<typeof focusedEquipmentFie
 }
 
 function renderEquipment(publication: ProjectEvaluationPublication): void {
-  const focusState = focusedEquipmentField();
   const currentInteraction = getInteractionState();
   const selection: EquipmentRenderSelection = {
     selectedEquipmentId: currentInteraction.selectedEquipmentId,
     hoveredEquipmentId: currentInteraction.hoveredEquipmentId,
   };
   renderEquipmentEditor(equipmentList, publication.inputsSnapshot.equipment, publication.evaluation.constraints, selection);
-  restoreEquipmentFocus(focusState);
   prevInteractionState = currentInteraction;
+}
+
+function commitEquipmentEditFromElement(source: HTMLElement, eventType: "input" | "change"): void {
+  const root = source.closest<HTMLElement>("[data-equipment-id], [data-equipment-editor-id]");
+  const id = root?.dataset.equipmentId ?? root?.dataset.equipmentEditorId ?? null;
+  if (!root || !id) {
+    logger.warn("equipment edit ignored: selected equipment missing", { source: source.closest("#equipment-inspector") ? "inspector" : "row" });
+    return;
+  }
+  const previousShape = projectStore.getSnapshot().equipment.find((item) => item.id === id)?.shape;
+  const nextShape = root.querySelector<HTMLSelectElement>('[data-field="shape"]')?.value;
+  const isShapeChange = source instanceof HTMLSelectElement && source.dataset.field === "shape" && previousShape !== nextShape;
+  logger.debug("equipment edit committed from UI", {
+    id,
+    eventType,
+    source: root.closest("#equipment-inspector") ? "inspector" : "row",
+    fieldGroup: source.dataset.field === "shape" ? "shape" : source.dataset.field && ["x", "y", "z"].includes(source.dataset.field) ? "position" : "properties",
+    patchShape: nextShape,
+  });
+  commitProjectCommand({
+    type: "UpdateEquipment",
+    id,
+    update: readEquipmentUpdate(root, { includeDimensions: !isShapeChange }),
+  });
 }
 
 function renderInteractionViews(): void {
@@ -442,6 +499,14 @@ function renderInteractionViews(): void {
   hullScene3d.setEquipmentInteractionState(interaction);
 
   prevInteractionState = currentInteraction;
+}
+
+function canvasHitSlopMeters(scale: ReturnType<typeof createCanvasProfileScale>, event: PointerEvent | MouseEvent): number {
+  const isCoarsePointer = event instanceof PointerEvent && event.pointerType !== "mouse";
+  if (!isCoarsePointer) return 0;
+  const center = canvasToBodyXz(scale, scale.width / 2, scale.height / 2);
+  const offset = canvasToBodyXz(scale, scale.width / 2 + 12, scale.height / 2);
+  return Math.abs(offset.bodyX - center.bodyX);
 }
 
 function readFileText(file: File): Promise<string> {
@@ -578,6 +643,58 @@ function showProjectImportNotice(migratedFromVersion: 1 | undefined, warnings: r
   projectImportNotice.classList.toggle("project-import-notice--migration", migratedFromVersion === 1);
   projectImportNotice.focus();
   logger.info("project json import notice shown", { migratedFromVersion, userWarningCount: messages.length });
+  latestProjectOperationText = projectImportNotice.textContent || migrationMessage;
+  latestProjectOperationStatus = semanticStatus;
+  renderWorkbenchSummaryRuntimeState(workbenchSummary, {
+    viewportText: viewportModeLabel(appliedViewportMode),
+    operationText: latestProjectOperationText,
+    operationStatus: latestProjectOperationStatus,
+  });
+}
+
+type ProjectExportActionKind = "project-json" | "profile-svg" | "stations-csv" | "theoretical-svg";
+
+function runProjectExportAction(kind: ProjectExportActionKind): void {
+  logger.debug("project export action started", { kind, dataSource: kind === "project-json" ? "store" : "publication" });
+  try {
+    if (kind === "project-json") {
+      download(
+        "underwater-vehicle-project.json",
+        "application/json;charset=utf-8",
+        buildProjectJson(inputsAndViewToSerializableProject(projectStore.getSnapshot(), projectViewState)),
+      );
+      setProjectOperationStatus("Проект JSON сохранён.");
+      logger.info("project export completed", { kind, dataSource: "store" });
+      return;
+    }
+
+    const publication = projectEvaluationRuntime.getPublication();
+    if (!publication) {
+      setProjectOperationStatus("Экспорт недоступен: расчет проекта ещё не опубликован.", "warning");
+      logger.warn("project export unavailable", { kind, dataSource: "publication" });
+      return;
+    }
+
+    if (kind === "profile-svg") {
+      download("underwater-vehicle-profile.svg", "image/svg+xml;charset=utf-8", buildSvg(publication.evaluation.hullGeometry));
+      setProjectOperationStatus("SVG бокового вида сохранён.");
+    } else if (kind === "stations-csv") {
+      download("underwater-vehicle-profile.csv", "text/csv;charset=utf-8", buildCsv(publication.evaluation.hullGeometry));
+      setProjectOperationStatus("CSV станций сохранён.");
+    } else {
+      download("underwater-vehicle-theoretical-drawing.svg", "image/svg+xml;charset=utf-8", buildTheoreticalDrawingSvg(publication.evaluation.theoreticalDrawing));
+      setProjectOperationStatus("SVG теоретического чертежа сохранён.");
+    }
+    logger.info("project export completed", { kind, dataSource: "publication" });
+  } catch (error) {
+    setProjectOperationStatus("Не удалось выполнить экспорт. Подробности в журнале.", "error");
+    logger.error("project export action failed", {
+      kind,
+      error: error instanceof Error ? error.message : String(error),
+    });
+  } finally {
+    logger.debug("project export action completed", { kind });
+  }
 }
 
 function renderCommittedState(inputsSnapshot: ProjectInputs): void {
@@ -711,32 +828,27 @@ equipmentList.addEventListener("click", (event) => {
 });
 
 equipmentList.addEventListener("change", (event) => {
-  const id = equipmentIdFromEvent(event);
   const target = event.target;
-  if (!id || !(target instanceof HTMLElement)) return;
-  const row = target.closest<HTMLElement>("[data-equipment-id]");
-  if (!row) return;
-  const previousShape = projectStore.getSnapshot().equipment.find((item) => item.id === id)?.shape;
-  const nextShape = row.querySelector<HTMLSelectElement>('[data-field="shape"]')?.value;
-  const isShapeChange = target instanceof HTMLSelectElement && target.dataset.field === "shape" && previousShape !== nextShape;
-  if (isShapeChange) {
-    logger.debug("[FIX] equipment shape change uses default dimensions", { id, previousShape, nextShape });
-  }
-  commitProjectCommand({
-    type: "UpdateEquipment",
-    id,
-    update: readEquipmentUpdate(row, { includeDimensions: !isShapeChange }),
-  });
+  if (!(target instanceof HTMLElement)) return;
+  commitEquipmentEditFromElement(target, "change");
 });
 
 equipmentList.addEventListener("input", (event) => {
-  const id = equipmentIdFromEvent(event);
   const target = event.target;
-  if (!id || !(target instanceof HTMLElement) || target instanceof HTMLSelectElement) return;
-  const row = target.closest<HTMLElement>("[data-equipment-id]");
-  if (!row) return;
-  logger.debug("equipment state read from UI", { id });
-  commitProjectCommand({ type: "UpdateEquipment", id, update: readEquipmentUpdate(row) });
+  if (!(target instanceof HTMLElement) || target instanceof HTMLSelectElement) return;
+  commitEquipmentEditFromElement(target, "input");
+});
+
+equipmentInspector.addEventListener("change", (event) => {
+  const target = event.target;
+  if (!(target instanceof HTMLElement)) return;
+  commitEquipmentEditFromElement(target, "change");
+});
+
+equipmentInspector.addEventListener("input", (event) => {
+  const target = event.target;
+  if (!(target instanceof HTMLElement) || target instanceof HTMLSelectElement) return;
+  commitEquipmentEditFromElement(target, "input");
 });
 
 equipmentList.addEventListener("keydown", (event) => {
@@ -754,7 +866,7 @@ equipmentList.addEventListener("keydown", (event) => {
   renderInteractionViews();
 });
 
-canvas.addEventListener("click", (event) => {
+canvas.addEventListener("pointerup", (event) => {
   const publication = projectEvaluationRuntime.getPublication();
   if (!publication) return;
   const equipment = publication.inputsSnapshot.equipment;
@@ -771,7 +883,7 @@ canvas.addEventListener("click", (event) => {
   const totalLength = publication.evaluation.hullGeometry.extents.totalLength;
   if (Math.abs(bodyX) > totalLength / 2 + 2 || Math.abs(bodyZ) > scale.yLimit + 2) return;
 
-  const hitId = hitTestEquipmentXz(bodyX, bodyZ, equipment);
+  const hitId = hitTestEquipmentXz(bodyX, bodyZ, equipment, canvasHitSlopMeters(scale, event));
   if (!hitId) return;
   const nextState = selectEquipment(getInteractionState(), hitId);
   setInteractionState(nextState, "canvas");
@@ -800,20 +912,34 @@ function navigateDiagnosticsEntry(entry: HTMLElement): void {
   const equipmentId = entry.dataset.diagnosticsTarget;
   if (!equipmentId) return;
 
+  const row = equipmentList.querySelector<HTMLElement>(`[data-equipment-id="${CSS.escape(equipmentId)}"]`);
+  if (!row) {
+    logger.warn("diagnostics target missing from equipment list", { targetId: equipmentId });
+    return;
+  }
+
+  const details = row.closest<HTMLDetailsElement>("details");
+  if (details && !details.open) details.open = true;
+
   const nextState = selectEquipment(getInteractionState(), equipmentId);
   setInteractionState(nextState, "diagnostics");
   renderInteractionViews();
 
-  const row = equipmentList.querySelector<HTMLElement>(`[data-equipment-id="${CSS.escape(equipmentId)}"]`);
-  if (row) {
-    row.scrollIntoView({ behavior: "smooth", block: "nearest" });
-    const details = row.closest<HTMLDetailsElement>("details");
-    if (details && !details.open) details.open = true;
-    row.focus({ preventScroll: true });
-  }
+  row.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  row.focus({ preventScroll: true });
+  logger.debug("diagnostics navigation completed", { targetId: equipmentId, openedPanel: Boolean(details), focusTarget: "equipment-row" });
+}
+
+function clearCoarsePointerHover(event: PointerEvent): boolean {
+  if (event.pointerType === "mouse") return false;
+  const nextState = clearHover(getInteractionState());
+  setInteractionState(nextState, "coarse-pointer");
+  renderInteractionViews();
+  return true;
 }
 
 equipmentList.addEventListener("pointerover", (event) => {
+  if (clearCoarsePointerHover(event)) return;
   const target = event.target;
   if (!(target instanceof HTMLElement)) return;
   const row = target.closest<HTMLElement>("[data-equipment-id]");
@@ -834,6 +960,7 @@ equipmentList.addEventListener("pointerout", (event) => {
 });
 
 diagnosticsQueue.addEventListener("pointerover", (event) => {
+  if (clearCoarsePointerHover(event)) return;
   const target = event.target;
   if (!(target instanceof HTMLElement)) return;
   const entry = target.closest<HTMLElement>(".diagnostics-entry[data-diagnostics-target]");
@@ -854,22 +981,15 @@ diagnosticsQueue.addEventListener("pointerout", (event) => {
 });
 
 downloadSvgButton.addEventListener("click", () => {
-  const publication = projectEvaluationRuntime.getPublication();
-  if (publication) download("underwater-vehicle-profile.svg", "image/svg+xml;charset=utf-8", buildSvg(publication.evaluation.hullGeometry));
+  runProjectExportAction("profile-svg");
 });
 
 downloadCsvButton.addEventListener("click", () => {
-  const publication = projectEvaluationRuntime.getPublication();
-  if (publication) download("underwater-vehicle-profile.csv", "text/csv;charset=utf-8", buildCsv(publication.evaluation.hullGeometry));
+  runProjectExportAction("stations-csv");
 });
 
 downloadProjectJsonButton.addEventListener("click", () => {
-  logger.info("project json export requested", { equipmentCount: projectStore.getSnapshot().equipment.length });
-  download(
-    "underwater-vehicle-project.json",
-    "application/json;charset=utf-8",
-    buildProjectJson(inputsAndViewToSerializableProject(projectStore.getSnapshot(), projectViewState)),
-  );
+  runProjectExportAction("project-json");
 });
 
 uploadProjectJsonButton.addEventListener("click", () => {
@@ -894,7 +1014,7 @@ projectJsonInput.addEventListener("change", async () => {
         fileName: file.name,
         error: error instanceof Error ? error.message : String(error),
       });
-      window.alert("Не удалось прочитать файл проекта.");
+      setProjectOperationStatus("Не удалось прочитать файл проекта.", "error");
       return;
     }
     if (requestToken !== projectImportRequestToken) return;
@@ -903,7 +1023,7 @@ projectJsonInput.addEventListener("change", async () => {
     if (requestToken !== projectImportRequestToken) return;
     if (!result.ok) {
       logger.warn("project json import rejected", { phase: "prepare", fileName: file.name, error: result.error });
-      window.alert(result.error);
+      setProjectOperationStatus(result.error, "error");
       return;
     }
 
@@ -922,17 +1042,14 @@ projectJsonInput.addEventListener("change", async () => {
       fileName: file.name,
       error: error instanceof Error ? error.message : String(error),
     });
-    window.alert("Не удалось обработать файл проекта.");
+    setProjectOperationStatus("Не удалось обработать файл проекта.", "error");
   } finally {
     if (requestToken === projectImportRequestToken) projectJsonInput.value = "";
   }
 });
 
 downloadTheoreticalDrawingSvgButton.addEventListener("click", () => {
-  const publication = projectEvaluationRuntime.getPublication();
-  if (!publication) return;
-  logger.info("theoretical drawing exported", { sectionCount: publication.evaluation.theoreticalDrawing.sections.length });
-  download("underwater-vehicle-theoretical-drawing.svg", "image/svg+xml;charset=utf-8", buildTheoreticalDrawingSvg(publication.evaluation.theoreticalDrawing));
+  runProjectExportAction("theoretical-svg");
 });
 
 resetButton.addEventListener("click", () => {

@@ -58,7 +58,7 @@ export function makeEquipmentAccessibilityIds(equipmentId: string, index: number
   });
 }
 
-function dimensionFields(item: EquipmentItem): string {
+export function renderEquipmentFormFields(item: EquipmentItem): string {
   if (item.shape === "sphere") {
     return `
       <label title="Радиус сферы, м"><span>R, м</span><input data-field="radius" type="number" inputmode="decimal" min="0.001" step="0.01" value="${item.dimensions.radius}" /></label>
@@ -130,7 +130,7 @@ function renderItem(item: EquipmentItem, report: EquipmentConstraintReport | und
           ${option("z", "Z — вниз", item.orientation === "z")}
         </select>
       </label>
-      ${dimensionFields(item)}
+      ${renderEquipmentFormFields(item)}
       ${renderStatus(item, report, accessibilityIds.status)}
       <button class="equipment-delete" data-action="delete-equipment" type="button" aria-label="Удалить ${escapeHtml(item.name)}">×</button>
       ${renderIssueList(issues, accessibilityIds.issues)}
