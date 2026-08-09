@@ -60,8 +60,8 @@ docker compose -f compose.yml -f compose.e2e.yml run --rm e2e npm run test:e2e
 | `src/modules/balance/` | `equipment-balance.test.ts` |
 | `src/modules/rendering/` | `mesh.test.ts`, `scene3d.test.ts`, `equipment3d.test.ts` |
 | `src/modules/persistence/` | `csv.test.ts`, `svg.test.ts`, `project-json.test.ts` |
-| `src/modules/ui/` | `equipment.test.ts`, `metrics.test.ts`, `interactionState.test.ts`, `equipmentInspector.test.ts`, `diagnostics.test.ts` |
-| `src/app/` | `appState.test.ts`, `application-gravity.test.ts`, `projectEvaluationRuntime.test.ts`, `dom-contract.test.ts` |
+| `src/modules/ui/` | `equipment.test.ts`, `metrics.test.ts`, `interactionState.test.ts`, `equipmentInspector.test.ts`, `diagnostics.test.ts`, `viewportModeControls.test.ts` |
+| `src/app/` | `appState.test.ts`, `viewportMode.test.ts`, `application-gravity.test.ts`, `projectEvaluationRuntime.test.ts`, `dom-contract.test.ts` |
 | `src/application/project/` | `derive.test.ts`, `dependency-contract.test.ts`, `normalize.test.ts`, `reducer.test.ts`, `store.test.ts` |
 | `tests/e2e/` | `import-export.spec.ts` |
 
@@ -128,6 +128,7 @@ docker compose -f compose.yml -f compose.e2e.yml run --rm e2e npm run test:e2e
 - SVG path generation;
 - JSON schema version;
 - JSON normalization for profile, equipment, scene3d and balance settings;
+- non-persistence of local `viewportMode`, camera state, selection and hover;
 - canonical JSON round-trip без повторной duplicate-ID normalization;
 - preservation of `balanceSettings.gravityMPerS2` through parse/build/parse;
 - import → `addEquipmentItem()` uniqueness for IDs like `equipment-1`;
@@ -156,13 +157,13 @@ docker compose -f compose.yml -f compose.e2e.yml run --rm e2e npm run test:e2e
 
 ## UI Contract Tests
 
-`dom-contract.test.ts` защищает DOM ids, которые требуются `main.ts`. Если в `index.html` переименовать элемент без изменения `main.ts`, тест должен упасть.
+`dom-contract.test.ts` защищает DOM ids, которые требуются `main.ts`. Если в `index.html` переименовать элемент без изменения `main.ts`, тест должен упасть. Он также фиксирует CAD-lite viewport controls, camera buttons, WebGL fallback status semantics and отсутствие viewport/camera fields в persistence boundary.
 
 `equipment.test.ts` проверяет HTML editor и чтение updates из строк оборудования. `interactionState.test.ts` покрывает pure-функции `WorkbenchInteractionState`: дефолтное состояние, select/clear/hover/clearHover без мутации, `resolveSelectionAfterDelete` с выбором предыдущего/следующего/fallback. `equipmentInspector.test.ts` проверяет view-model инспектора для всех форм оборудования (сфера/цилиндр/блок), пустое состояние и отображение engineering-статуса. `diagnostics.test.ts` проверяет очередь диагностик: ограничения и баланс, dedupe `invalidEquipment`, пропуск `equipmentOnlyBuoyancyModel`, severity-сортировку, пустое состояние и equipment-targeted предупреждения.
 
 ## Browser E2E Tests
 
-`tests/e2e/import-export.spec.ts` запускает приложение в Chromium и проверяет пользовательские workflow: импорт JSON v2 с `gravityMPerS2`, отображение импортированного оборудования, добавление нового оборудования без collision по ID, экспорт проекта и сохранение `gravityMPerS2`, `waterDensityKgPerM3` и уникальных `equipment.id`; reset после import; invalid JSON nonmutation после изменений; SVG/CSV/theoretical SVG exports; mobile viewport без горизонтального overflow.
+`tests/e2e/import-export.spec.ts` запускает приложение в Chromium и проверяет пользовательские workflow: импорт JSON v2 с `gravityMPerS2`, отображение импортированного оборудования, добавление нового оборудования без collision по ID, экспорт проекта и сохранение `gravityMPerS2`, `waterDensityKgPerM3` и уникальных `equipment.id`; reset после import; invalid JSON nonmutation после изменений; SVG/CSV/theoretical SVG exports; CAD-lite viewport mode switching; mobile no-split behavior без горизонтального overflow; selection/hover без project rerender.
 
 ## Encoding Check
 

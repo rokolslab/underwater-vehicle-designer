@@ -30,6 +30,13 @@ const requiredIds = [
   "summary-constraints",
   "summary-balance",
   "project-import-notice",
+  "viewport-mode-controls",
+  "viewport-summary",
+  "visualization-panels",
+  "side-viewport-panel",
+  "scene3d-viewport-panel",
+  "scene3d-reset-camera",
+  "scene3d-fit-model",
   "equipment-inspector",
   "diagnostics-panel",
   "diagnostics-queue",
@@ -71,8 +78,8 @@ describe("app DOM contract", () => {
     expect(html).toContain("Диагностика и equipment-only баланс");
     expect(html).toContain("Координаты станций расчетного профиля");
     expect(html).toContain('<details class="control-panel panel-details" open>');
-    expect(html).toContain('<details class="drawing-panel panel-details" open>');
-    expect(html).toContain('<details class="scene3d-panel panel-details" open>');
+    expect(html).toContain('<details id="side-viewport-panel" class="drawing-panel panel-details" open hidden>');
+    expect(html).toContain('<details id="scene3d-viewport-panel" class="scene3d-panel panel-details" open>');
     expect(html).toContain('<details class="equipment-band panel-details" open>');
     expect(html).toContain('<details class="balance-band panel-details">');
     expect(html).toContain('<details class="theoretical-drawing-band panel-details" open>');
@@ -109,8 +116,32 @@ describe("app DOM contract", () => {
     expect(html).toContain('id="summary-constraints" class="summary-status ui-status--normal" data-ui-status="normal">Норма</dd>');
     expect(html).toContain('id="summary-balance" class="summary-status ui-status--experimental" data-ui-status="experimental">Experimental: equipment-only</dd>');
     expect(html).not.toContain("orientation-cube");
-    expect(html).not.toContain("camera-preset");
     expect(html).not.toContain("selectedEquipmentId");
+  });
+
+  it("exposes switchable viewport modes without adding persisted project fields", () => {
+    const html = readFileSync("index.html", "utf8");
+    const main = readFileSync("src/app/main.ts", "utf8");
+    const projectJson = readFileSync("src/modules/persistence/project-json.ts", "utf8");
+    const projection = readFileSync("src/app/projectProjection.ts", "utf8");
+
+    expect(html).toContain('id="viewport-mode-controls" class="viewport-mode-controls" aria-label="Режим viewport"');
+    expect(html).toContain('data-viewport-mode="3d" aria-pressed="true">3D</button>');
+    expect(html).toContain('data-viewport-mode="side" aria-pressed="false">Боковой вид</button>');
+    expect(html).toContain('data-viewport-mode="split" aria-pressed="false">2D + 3D</button>');
+    expect(html).toContain('id="viewport-summary" class="viewport-summary" aria-live="polite"');
+    expect(html).toContain('id="visualization-panels" class="visualization-panels" data-viewport-mode="3d" data-viewport-preference="3d"');
+    expect(html).toContain('data-camera-preset="side">Сбоку</button>');
+    expect(html).toContain('data-camera-preset="top">Сверху</button>');
+    expect(html).toContain('data-camera-preset="front">Спереди</button>');
+    expect(html).toContain('data-camera-preset="isometry">Изометрия</button>');
+    expect(main).toContain("readStoredViewportMode");
+    expect(main).toContain("writeStoredViewportMode");
+    expect(main).toContain("hullScene3d.setCameraPreset");
+    expect(main).toContain("hullScene3d.resetCamera");
+    expect(main).toContain("hullScene3d.fitModel");
+    expect(projectJson).not.toContain("viewportMode");
+    expect(projection).not.toContain("viewportMode");
   });
 
   it("keeps engineering exports near their owning workbench surfaces", () => {
@@ -212,8 +243,10 @@ describe("app DOM contract", () => {
     const scene3d = readFileSync("src/modules/rendering/scene3d.ts", "utf8");
 
     expect(styles).toContain("touch-action: pan-y");
+    expect(styles).toContain("Осмотр: мышь или клавиши");
     expect(styles).not.toContain("touch-action: none");
     expect(scene3d).toContain('container.addEventListener("pointercancel", onPointerUp)');
+    expect(scene3d).toContain('container.addEventListener("keydown", onKeyDown)');
     expect(scene3d).toContain("activePointerId");
   });
 
@@ -223,11 +256,22 @@ describe("app DOM contract", () => {
     const scene3d = readFileSync("src/modules/rendering/scene3d.ts", "utf8");
 
     expect(html).toContain('id="scene3d-fallback"');
-    expect(html).toContain('id="scene3d-fallback" class="scene3d-fallback ui-status--warning is-hidden" data-ui-status="warning"');
+    expect(html).toContain('id="scene3d-fallback" class="scene3d-fallback ui-status--warning is-hidden" data-ui-status="warning" role="status" aria-live="polite"');
     expect(html).toContain("3D недоступен в этом браузере");
     expect(main).toContain("hullScene3d.isAvailable");
     expect(scene3d).toContain("readonly isAvailable: boolean");
     expect(scene3d).toContain("readonly failureReason: string | null");
+  });
+
+  it("hides the 3D fallback after WebGL context restoration", () => {
+    const main = readFileSync("src/app/main.ts", "utf8");
+    const hideFallbackStart = main.indexOf("function hideScene3dFallback");
+    const hideFallbackEnd = main.indexOf("\n}", hideFallbackStart);
+    const hideFallback = main.slice(hideFallbackStart, hideFallbackEnd);
+
+    expect(hideFallbackStart).toBeGreaterThan(-1);
+    expect(hideFallback).toContain('scene3dFallback.classList.add("is-hidden")');
+    expect(hideFallback).not.toContain('scene3dFallback.classList.remove("is-hidden")');
   });
 
   it("keeps static runtime status surfaces semantically marked", () => {
@@ -241,7 +285,8 @@ describe("app DOM contract", () => {
     const html = readFileSync("index.html", "utf8");
 
     expect(html).toContain('id="profile-canvas" aria-label="Теоретический обвод подводного аппарата" aria-describedby="profile-canvas-description"');
-    expect(html).toContain('id="hull-scene-3d" class="scene3d" aria-label="3D-модель корпуса" aria-describedby="scene3d-description"');
+    expect(html).toContain('id="hull-scene-3d" class="scene3d" tabindex="0" aria-label="3D-модель корпуса" aria-describedby="scene3d-description"');
+    expect(html).toContain("Клавиатура: стрелки вращают");
     expect(html).toContain('id="theoretical-drawing-canvas" aria-label="Теоретический чертеж корпуса подводного аппарата" aria-describedby="theoretical-drawing-description"');
     expect(html).not.toContain("orientation-cube");
   });
@@ -269,7 +314,9 @@ describe("app DOM contract", () => {
     expect(main).toContain("window.requestAnimationFrame");
     expect(main).toContain("new ResizeObserver");
     expect(main).toContain("resizeObserver?.disconnect()");
-    expect(main).toContain('window.addEventListener("resize", scheduleRenderResize)');
+    expect(main).toContain('window.addEventListener("resize", () => {');
+    expect(main).toContain("applyCurrentViewportMode();");
+    expect(main).toContain("scheduleRenderResize();");
   });
 
   it("keeps canonical project ownership out of DOM round-trips", () => {

@@ -4,6 +4,7 @@ export interface RenderOptions {
 }
 
 export type Scene3dViewMode = "solid" | "x-ray";
+export type Scene3dCameraPreset = "side" | "top" | "front" | "isometry";
 export type LongitudinalSectionPlane = "xy" | "xz";
 export type SectionRetainedHalfSpace = "x<=offset" | "y<=offset" | "z<=offset";
 

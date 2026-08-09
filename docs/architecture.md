@@ -45,9 +45,10 @@ index.html
 | --- | --- |
 | Project inputs: profile, equipment, balance settings | `ProjectStore` в application layer |
 | View settings: grid, points, 3D mode/sections | `ProjectViewState` в app layer |
+| Viewport mode: `3D`, `Боковой вид`, `2D + 3D` | Browser-local preference в `src/app/viewportMode.ts`, не `ProjectViewState` |
 | Derived geometry/reports/balance | `ProjectEvaluation` из `deriveProject()` |
 | Latest coherent render/export pair | `ProjectEvaluationPublication` в `projectEvaluationRuntime.ts` |
-| Camera interaction | Closure внутри Three.js scene |
+| Camera interaction | Closure внутри Three.js scene; presets/reset/fit exposed as adapter methods |
 | JSON export | Fresh `ProjectInputs + ProjectViewState`, без derived evaluation |
 
 При canonical изменении выполняется pipeline:
@@ -63,7 +64,7 @@ DOM event / JSON import
   -> render adapters
 ```
 
-View-only события (`showGrid`, `showPoints`, 3D settings, resize) повторно используют текущую publication и не запускают `deriveProject()`. Production subscription `ProjectStore` → render не используется: `main.ts` явно вызывает runtime commit после changed command. Если derive падает после canonical commit, store остается обновленным, а engineering rendering/export продолжает использовать предыдущую coherent publication; JSON export отражает свежий store.
+View-only события (`showGrid`, `showPoints`, 3D settings, viewport mode, camera presets/reset/fit, resize) повторно используют текущую publication или методы rendering adapter и не запускают `deriveProject()`. Production subscription `ProjectStore` → render не используется: `main.ts` явно вызывает runtime commit после changed command. Если derive падает после canonical commit, store остается обновленным, а engineering rendering/export продолжает использовать предыдущую coherent publication; JSON export отражает свежий store.
 
 ## Target Pattern
 

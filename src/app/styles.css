@@ -1079,11 +1079,59 @@ h2 {
   background: var(--teal-deep);
 }
 
+.viewport-mode-controls {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  border: 1px solid rgba(170, 184, 178, 0.58);
+  border-radius: 8px;
+  padding: 8px;
+  background: var(--panel-soft);
+}
+
+.viewport-summary {
+  border: 1px solid rgba(11, 127, 119, 0.2);
+  border-radius: 6px;
+  padding: 9px 11px;
+  color: var(--teal-deep);
+  background: #e8f4f0;
+  font-size: 0.78rem;
+  font-weight: 750;
+}
+
+.viewport-mode-button {
+  min-height: var(--touch-target-min);
+  border: 1px solid var(--line-strong);
+  border-radius: 5px;
+  padding: 0 13px;
+  color: var(--ink);
+  background: #ffffff;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.viewport-mode-button--active,
+.viewport-mode-button[aria-pressed="true"] {
+  border-color: var(--teal);
+  color: #ffffff;
+  background: var(--teal);
+}
+
+.viewport-mode-button:disabled {
+  border-color: var(--status-disabled-border);
+  color: var(--status-disabled-text);
+  background: var(--status-disabled-bg);
+}
+
 .visualization-panels {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 18px;
   min-width: 0;
+}
+
+.visualization-panels[data-viewport-mode="split"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .drawing-panel,
@@ -1168,6 +1216,28 @@ h2 {
   align-items: end;
 }
 
+.scene3d-camera-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.scene3d-camera-controls button {
+  min-height: var(--touch-target-min);
+  border: 1px solid var(--line-strong);
+  border-radius: 5px;
+  padding: 0 11px;
+  color: var(--ink);
+  background: #ffffff;
+  font-size: 0.74rem;
+  font-weight: 750;
+}
+
+.scene3d-camera-controls button:hover {
+  border-color: var(--teal);
+}
+
 .scene3d-controls input[type="range"] {
   padding: 0;
   accent-color: var(--focus-border);
@@ -1193,7 +1263,7 @@ h2 {
   padding: 4px 6px;
   color: rgba(11, 95, 89, 0.54);
   background: rgba(255, 255, 255, 0.78);
-  content: "DRAG TO ORBIT";
+  content: "Осмотр: мышь или клавиши";
   font-family: "Cascadia Mono", "SFMono-Regular", Consolas, monospace;
   font-size: 0.56rem;
   letter-spacing: 0.08em;
@@ -1737,7 +1807,8 @@ tbody tr:hover {
     grid-template-columns: minmax(220px, 0.75fr) minmax(260px, 1.25fr);
   }
 
-  .visualization-panels {
+  .visualization-panels,
+  .visualization-panels[data-viewport-mode="split"] {
     grid-template-columns: 1fr;
   }
 }

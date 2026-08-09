@@ -11,12 +11,15 @@
 | Параметры корпуса и `geometryMode` | `ProjectInputs.profile` в `ProjectStore` |
 | Оборудование | `ProjectInputs.equipment` через `equipment/placement.ts` и `ProjectStore` |
 | Настройки 3D, grid, points | `ProjectViewState` |
+| Viewport mode и camera state | Browser-local/runtime UI state; не экспортируется |
 | Настройки баланса | `ProjectInputs.balanceSettings` |
 | Точки профиля | `ProjectEvaluation.hullGeometry` (`ProfileSnapshot`) |
 | Теоретический чертеж | `ProjectEvaluation.theoreticalDrawing` |
 | Constraints и balance results | `ProjectEvaluation.constraints` и `ProjectEvaluation.balance` |
 
 JSON export строится из свежих `ProjectInputs + ProjectViewState`. Derived `ProjectEvaluation` не входит в JSON и не является persisted source of truth. SVG/CSV/theoretical SVG используют последнюю successful publication, чтобы не смешивать geometry, reports и equipment из разных commits после derive failure.
+
+`viewportMode`, camera preset/current camera, selection и hover являются local UI/runtime state. Они не входят в `ProjectInputs`, `ProjectViewState`, `Scene3dSettings` или project JSON. JSON import не перезаписывает local viewport preference; project reset сбрасывает project data и persisted view settings, но не записывает viewport mode в JSON.
 
 ## JSON Project
 

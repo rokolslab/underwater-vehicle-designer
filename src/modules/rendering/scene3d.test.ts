@@ -6,6 +6,7 @@ import {
   clippingPlanesForSettings,
   clippingPlanesForSection,
   retainedHalfSpaceForSection,
+  scene3dCameraPresetRotations,
   transformClippingPlanesToWorld,
 } from "./scene3d";
 
@@ -16,6 +17,16 @@ function expectVectorClose(actual: THREE.Vector3, expected: THREE.Vector3): void
 }
 
 describe("3d scene clipping planes", () => {
+  it("defines deterministic CAD-lite camera presets for Body projections", () => {
+    expect(scene3dCameraPresetRotations.side).toEqual({ rotationX: 0, rotationY: 0 });
+    expect(scene3dCameraPresetRotations.top.rotationX).toBeCloseTo(-Math.PI / 2, 12);
+    expect(scene3dCameraPresetRotations.top.rotationY).toBe(0);
+    expect(scene3dCameraPresetRotations.front.rotationX).toBe(0);
+    expect(scene3dCameraPresetRotations.front.rotationY).toBeCloseTo(Math.PI / 2, 12);
+    expect(scene3dCameraPresetRotations.isometry.rotationX).toBeLessThan(0);
+    expect(scene3dCameraPresetRotations.isometry.rotationY).toBeCloseTo(Math.PI / 4, 12);
+  });
+
   it("keeps nose right, Body top up, and starboard on Three +Z before drag rotation", () => {
     expect(bodyAxisToThree("x")).toEqual({ x: 1, y: -0, z: 0 });
     expect(bodyVectorToThree({ x: 0, y: 0, z: -1 })).toEqual({ x: 0, y: 1, z: 0 });

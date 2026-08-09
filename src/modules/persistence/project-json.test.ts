@@ -44,6 +44,23 @@ describe("project json persistence", () => {
     expect(roundTrip.project).toEqual(initial.project);
   });
 
+  it("keeps local viewport, camera and interaction state out of project JSON", () => {
+    const initial = parseFixture(v2Fixture);
+    expect(initial.ok).toBe(true);
+    if (!initial.ok) return;
+
+    const json = buildProjectJson(initial.project);
+    const raw = JSON.parse(json) as Record<string, unknown>;
+
+    expect(json).not.toContain("viewportMode");
+    expect(json).not.toContain("cameraPreset");
+    expect(json).not.toContain("currentCamera");
+    expect(json).not.toContain("selectedEquipmentId");
+    expect(json).not.toContain("hoveredEquipmentId");
+    expect(raw).not.toHaveProperty("viewportMode");
+    expect(raw.project).not.toHaveProperty("viewportMode");
+  });
+
   it("round-trips legacy geometry mode in v2", () => {
     const source = structuredClone(v2Fixture) as unknown as Record<string, any>;
     source.project.profile.geometryMode = "legacy-dsnp-pa";
