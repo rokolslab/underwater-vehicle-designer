@@ -585,6 +585,18 @@ h1 span {
   font-weight: 650;
 }
 
+.project-operation-status.ui-status--warning {
+  border-color: var(--status-warning-border);
+  color: var(--status-warning-text);
+  background: var(--status-warning-bg);
+}
+
+.project-operation-status.ui-status--error {
+  border-color: var(--status-error-border);
+  color: var(--status-error-text);
+  background: var(--status-error-bg);
+}
+
 .project-import-notice--migration {
   border-color: var(--status-warning-border);
   color: var(--status-warning-text);
@@ -1908,6 +1920,27 @@ tbody tr:hover {
     padding-top: 16px;
   }
 
+  .workbench-zone {
+    scroll-margin-top: 14px;
+  }
+
+  .workbench-toolbar-nav,
+  .viewport-mode-controls {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  .viewport-mode-button,
+  .workbench-toolbar-nav a {
+    justify-content: center;
+    min-height: var(--touch-target-comfortable);
+  }
+
+  .engineering-summary-grid {
+    grid-template-columns: 1fr;
+  }
+
   .control-grid,
   .control-cluster,
   .scene3d-controls {
@@ -1973,6 +2006,10 @@ tbody tr:hover {
     overflow-x: hidden;
   }
 
+  .equipment-inspector-edit-grid {
+    grid-template-columns: 1fr;
+  }
+
   .inspector-field,
   .inspector-field-group {
     grid-template-columns: 1fr;
@@ -1981,6 +2018,41 @@ tbody tr:hover {
 
   .diagnostics-entry {
     grid-template-columns: 100px 1fr;
+  }
+}
+
+.equipment-inspector-edit-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.equipment-inspector-edit-grid label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 0.74rem;
+  font-weight: 650;
+}
+
+.equipment-inspector-edit-grid input,
+.equipment-inspector-edit-grid select {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--touch-target-comfortable);
+  border: 1px solid var(--line-strong);
+  border-radius: 5px;
+  padding: 0 10px;
+  color: var(--ink);
+  background: #ffffff;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 760px) {
+  .equipment-inspector-edit-grid {
+    grid-template-columns: 1fr;
   }
 }
 

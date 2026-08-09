@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { makeInspectorViewModel } from "./equipmentInspector";
+import { makeInspectorViewModel, renderEquipmentInspector } from "./equipmentInspector";
 import type { EquipmentConstraintReport } from "../equipment/constraints";
 
 function constraintReport(status: string): EquipmentConstraintReport {
@@ -115,5 +115,18 @@ describe("makeInspectorViewModel", () => {
     expect(vm.issues![0]).not.toContain("body.x");
     expect(vm.issues![0]).not.toContain("s=");
     expect(vm.issues![0]).toContain("обводы корпуса");
+  });
+
+  it("renders editable inspector fields with the shared equipment form contract", () => {
+    const container = { innerHTML: "" } as HTMLElement;
+
+    renderEquipmentInspector(container, [makeCylinder("eq-2")], "eq-2");
+
+    expect(container.innerHTML).toContain('class="equipment-inspector-edit-grid" data-equipment-editor-id="eq-2"');
+    expect(container.innerHTML).toContain('data-field="name"');
+    expect(container.innerHTML).toContain('data-field="massKg" type="number" inputmode="decimal"');
+    expect(container.innerHTML).toContain('data-field="orientation"');
+    expect(container.innerHTML).toContain('data-field="radius" type="number" inputmode="decimal"');
+    expect(container.innerHTML).toContain('data-field="length" type="number" inputmode="decimal"');
   });
 });

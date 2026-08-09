@@ -71,15 +71,16 @@ describe("viewport mode preference", () => {
 
   it("keeps runtime split suppression separate from stored preference", () => {
     const storage = storageWith(null);
-    const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
+    const debug = vi.spyOn(logger, "debug").mockImplementation(() => undefined);
 
     writeStoredViewportMode("split", storage);
 
     expect(resolveViewportModeForLayout("split", 640)).toBe("3d");
     expect(storage.setItem).toHaveBeenCalledWith(viewportModeStorageKey, "split");
-    expect(warn).toHaveBeenCalledWith("viewport split mode suppressed on narrow layout", expect.objectContaining({
-      requested: "split",
-      normalized: "3d",
+    expect(debug).toHaveBeenCalledWith("viewport split mode suppressed on narrow layout", expect.objectContaining({
+      preferred: "split",
+      applied: "3d",
+      reason: "narrow-layout",
       widthPx: 640,
     }));
   });

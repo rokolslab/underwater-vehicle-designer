@@ -157,9 +157,9 @@ docker compose -f compose.yml -f compose.e2e.yml run --rm e2e npm run test:e2e
 
 ## UI Contract Tests
 
-`dom-contract.test.ts` защищает DOM ids, которые требуются `main.ts`. Если в `index.html` переименовать элемент без изменения `main.ts`, тест должен упасть. Он также фиксирует CAD-lite viewport controls, camera buttons, WebGL fallback status semantics and отсутствие viewport/camera fields в persistence boundary.
+`dom-contract.test.ts` защищает DOM ids, которые требуются `main.ts`. Если в `index.html` переименовать элемент без изменения `main.ts`, тест должен упасть. Он также фиксирует CAD-lite viewport controls, camera buttons, WebGL fallback status semantics, project operation status surface, compact summary mobile slots and отсутствие viewport/camera fields в persistence boundary.
 
-`equipment.test.ts` проверяет HTML editor и чтение updates из строк оборудования. `interactionState.test.ts` покрывает pure-функции `WorkbenchInteractionState`: дефолтное состояние, select/clear/hover/clearHover без мутации, `resolveSelectionAfterDelete` с выбором предыдущего/следующего/fallback. `equipmentInspector.test.ts` проверяет view-model инспектора для всех форм оборудования (сфера/цилиндр/блок), пустое состояние и отображение engineering-статуса. `diagnostics.test.ts` проверяет очередь диагностик: ограничения и баланс, dedupe `invalidEquipment`, пропуск `equipmentOnlyBuoyancyModel`, severity-сортировку, пустое состояние и equipment-targeted предупреждения.
+`equipment.test.ts` проверяет HTML editor и чтение updates из строк оборудования. `interactionState.test.ts` покрывает pure-функции `WorkbenchInteractionState`: дефолтное состояние, select/clear/hover/clearHover без мутации, `resolveSelectionAfterDelete` с выбором предыдущего/следующего/fallback. `equipmentInspector.test.ts` проверяет view-model инспектора для всех форм оборудования (сфера/цилиндр/блок), пустое состояние, отображение engineering-статуса и editable inspector fields на общем `data-field` contract. `diagnostics.test.ts` проверяет очередь диагностик: ограничения и баланс, dedupe `invalidEquipment`, пропуск `equipmentOnlyBuoyancyModel`, severity-сортировку, пустое состояние и equipment-targeted предупреждения. `canvas2d.test.ts` покрывает CSS-pixel transforms и mobile hit-slop для выбора маленького оборудования.
 
 ## Browser E2E Tests
 

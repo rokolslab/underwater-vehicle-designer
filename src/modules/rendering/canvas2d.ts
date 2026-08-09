@@ -79,14 +79,16 @@ export function hitTestEquipmentXz(
   bodyX: number,
   bodyZ: number,
   equipment: readonly EquipmentItem[],
+  hitSlop = 0,
 ): string | null {
+  const normalizedHitSlop = Number.isFinite(hitSlop) && hitSlop > 0 ? hitSlop : 0;
   for (let idx = equipment.length - 1; idx >= 0; idx -= 1) {
     const item = equipment[idx];
     const projection = equipmentXzProjection(item);
-    const left = projection.center.right - projection.halfWidth;
-    const right = projection.center.right + projection.halfWidth;
-    const bottom = projection.center.down - projection.halfHeight;
-    const top = projection.center.down + projection.halfHeight;
+    const left = projection.center.right - projection.halfWidth - normalizedHitSlop;
+    const right = projection.center.right + projection.halfWidth + normalizedHitSlop;
+    const bottom = projection.center.down - projection.halfHeight - normalizedHitSlop;
+    const top = projection.center.down + projection.halfHeight + normalizedHitSlop;
 
     if (bodyX >= left && bodyX <= right && bodyZ >= bottom && bodyZ <= top) {
       return item.id;

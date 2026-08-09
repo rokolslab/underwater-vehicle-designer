@@ -37,13 +37,15 @@ export function resolveViewportModeForLayout(
   breakpointPx = viewportSplitBreakpointPx,
 ): ViewportMode {
   if (preferredMode !== "split" || supportsSplitViewport(widthPx, breakpointPx)) {
-    logger.debug("viewport mode applied for layout", { requested: preferredMode, normalized: preferredMode, widthPx });
+    logger.debug("viewport mode applied for layout", { preferred: preferredMode, applied: preferredMode, reason: "supported", widthBucket: widthPx < breakpointPx ? "narrow" : "wide" });
     return preferredMode;
   }
 
-  logger.warn("viewport split mode suppressed on narrow layout", {
-    requested: preferredMode,
-    normalized: defaultViewportMode,
+  logger.debug("viewport split mode suppressed on narrow layout", {
+    preferred: preferredMode,
+    applied: defaultViewportMode,
+    reason: "narrow-layout",
+    widthBucket: "narrow",
     widthPx,
     breakpointPx,
   });

@@ -590,6 +590,11 @@ describe("hitTestEquipmentXz", () => {
     expect(hitTestEquipmentXz(0.6, 0, items)).toBeNull();
   });
 
+  it("can include mobile hit slop for small equipment", () => {
+    const items = [makeItem("sphere-1", "sphere", 0, 0, 0.5, 0.5)];
+    expect(hitTestEquipmentXz(0.6, 0, items, 0.12)).toBe("sphere-1");
+  });
+
   it("hits a cylinder with X orientation", () => {
     const items = [makeItem("cyl", "cylinder", 0, 0, 0.3, 1)];
     expect(hitTestEquipmentXz(0.4, 0, items)).toBe("cyl");

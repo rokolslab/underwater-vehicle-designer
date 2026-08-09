@@ -67,7 +67,7 @@ Non-goals for this increment: workbench shell redesign, public hero redesign, fr
 Workbench теперь имеет явный desktop shell:
 
 - верхняя project toolbar содержит JSON-сохранение, JSON-загрузку, `Сброс` и навигационные якоря по рабочим зонам;
-- компактная инженерная сводка показывает размерения, режим, число станций, число объектов оборудования, severity компоновки и equipment-only balance status из текущей `ProjectEvaluationPublication`;
+- компактная инженерная сводка показывает размерения, режим, число станций, число объектов оборудования, applied viewport, import/export status, severity компоновки и equipment-only balance status из текущей `ProjectEvaluationPublication`;
 - параметры корпуса, viewport, оборудование, диагностика и экспорт/данные разделены как самостоятельные зоны первого уровня;
 - SVG/CSV exports остаются рядом с теми представлениями, которые они сохраняют, а не переезжают в project toolbar.
 
@@ -86,7 +86,9 @@ Workbench теперь имеет явный desktop shell:
 | `Теоретический чертеж` | Судостроительные проекции корпуса |
 | `Параметрические точки профиля` | Таблица станций и CSV export |
 
-Первый запуск открывает `3D`. Последний выбранный viewport mode восстанавливается из `localStorage`, но не входит в project JSON и не является dirty project state. `2D + 3D` доступен только на desktop ширине; на узком экране split runtime-coerced к single-pane mode без перезаписи сохраненного preference.
+Первый запуск открывает `3D`. Последний выбранный viewport mode восстанавливается из `localStorage`, но не входит в project JSON и не является dirty project state. `2D + 3D` доступен только на desktop ширине; на узком экране split runtime-coerced к single-pane mode без перезаписи сохраненного preference. На mobile пользователь видит applied mode в `#viewport-summary` и compact summary; если нужен SVG бокового вида, нужно переключиться в `Боковой вид`.
+
+Mobile inspect/export flow рассчитан на один активный viewport: пользователь быстро проверяет summary, основные размерения, viewport, выбранное оборудование, диагностику и exports без split view.
 
 ## Размерения
 
@@ -208,7 +210,7 @@ Status states:
 - `Корпус` — поперечные сечения относительно миделя;
 - носовые и кормовые шпангоуты разделены по сторонам ДП.
 
-Все проекции используют данные `TheoreticalDrawing`, построенные из общего `ProfileSnapshot`.
+Все проекции используют данные `TheoreticalDrawing`, построенные из общего `ProfileSnapshot`. На узком экране лист остаётся крупным и прокручивается внутри `.theoretical-drawing-scroll` по горизонтали, чтобы не создавать overflow всего документа.
 
 ## Параметрические точки профиля
 
