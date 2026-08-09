@@ -4,13 +4,14 @@ description: Restrained engineering workbench for underwater vehicle hull geomet
 colors:
   abyss: "#07191f"
   abyss-soft: "#0d2830"
-  paper: "#edf1ec"
-  panel: "#fbfcf8"
-  panel-soft: "#f4f7f2"
-  ink: "#14262c"
-  muted: "#66777b"
-  line: "#d7ded7"
-  line-strong: "#aab8b2"
+  paper: "#e7eeeb"
+  panel: "#f7faf7"
+  panel-soft: "#edf4f1"
+  field: "#fffefd"
+  ink: "#10242a"
+  muted: "#5d7074"
+  line: "#c9d6d1"
+  line-strong: "#98aaa5"
   teal: "#0b7f77"
   teal-deep: "#075f59"
   cyan: "#75d9d0"
@@ -62,17 +63,17 @@ components:
 
 This document records the incumbent visual system found in `index.html` and `src/app/styles.css`. It is not a final owner-approved redesign target. Treat it as current visual authority for preservation, critique, and future planning until the owner confirms a new direction.
 
-The current identity is a calm technical console: dark abyss hero, pale paper workbench, teal engineering accents, monospace metadata, tabular numbers, collapsible panels, and real hull visualization rather than decorative pseudo-CAD imagery.
+The current identity is a calm technical console: dark abyss hero, cold marine-paper workbench, teal engineering accents, monospace metadata, tabular numbers, collapsible panels, and real hull visualization rather than decorative pseudo-CAD imagery.
 
 **Key Characteristics:**
 - Product-first engineering workbench with restrained public hero.
 - Real visualization and coordinate proof over marketing decoration.
-- Light operational surfaces with dark marine framing.
+- Light operational surfaces derived from the same marine palette as the dark hero.
 - Native controls and explicit labels instead of custom faux-CAD widgets.
 
 ## Colors
 
-The palette combines deep marine framing with quiet paper work surfaces and a limited diagnostic accent set.
+The palette combines deep marine framing with quiet cold paper work surfaces and a limited diagnostic accent set. The hero may stay dark, but the operational workbench must feel like the same instrument system, not a separate beige/white dashboard.
 
 ### Primary
 - **Abyss Base** (`abyss`): dark public hero and page backdrop.
@@ -87,9 +88,10 @@ The palette combines deep marine framing with quiet paper work surfaces and a li
 - **Diagnostic Rose** (`rose`): invalid, outside-hull, destructive, and high-risk states.
 
 ### Neutral
-- **Paper Field** (`paper`): page workbench background.
-- **Panel White** (`panel`): primary surfaces.
+- **Paper Field** (`paper`): page workbench background with a cool marine tint.
+- **Panel Surface** (`panel`): primary off-white operational surfaces.
 - **Soft Panel** (`panel-soft`): subdued controls and empty states.
+- **Field Surface** (`field`): high-contrast inputs, canvas sheets, and dense data fields where near-white is intentional.
 - **Ink** (`ink`): main text.
 - **Muted Technical Text** (`muted`): secondary labels.
 - **Line / Strong Line** (`line`, `line-strong`): panel and control boundaries.
@@ -120,10 +122,10 @@ Workbench panels are first-level and collapsible. UX-1 workbench shell now adds 
 
 ## Elevation & Depth
 
-Depth is mostly tonal layering plus a small shadow vocabulary. Workbench panels use light surfaces and restrained shadows; the hero uses stronger ambient depth and inset framing for the real render. This is not glassmorphism as a system; the only blur-like treatment is localized to the hero visual frame.
+Depth is mostly tonal layering plus a small shadow vocabulary. Workbench panels use cool off-white surfaces and restrained shadows; near-white is reserved for inputs, canvases, and tables. The hero uses stronger ambient depth and inset framing for the real render. This is not glassmorphism as a system; the only blur-like treatment is localized to the hero visual frame.
 
 ### Shadow Vocabulary
-- **Panel shadow** (`0 18px 48px rgba(13, 36, 40, 0.09)`): workbench cards and data bands.
+- **Panel shadow** (`0 18px 48px rgba(13, 36, 40, 0.10)`): workbench cards and data bands.
 - **Hero shadow** (`0 24px 80px rgba(1, 14, 19, 0.24)`): public brand surface only.
 
 ## Shapes
@@ -134,7 +136,7 @@ Shapes are precise and slightly technical: small-radius buttons and chips, mediu
 
 ### Buttons
 - **Primary workbench buttons:** teal fill, white text, compact height, small radius.
-- **Secondary buttons:** white background, strong line, ink text.
+- **Secondary buttons:** `field` background, strong line, ink text.
 - **Destructive delete:** rose border and rose hover fill.
 - **Hero CTA:** signal fill with dark text; public hero only.
 
@@ -143,6 +145,7 @@ Shapes are precise and slightly technical: small-radius buttons and chips, mediu
 - Numeric section markers (`01` through `07`) provide sequence and workbench identity.
 - Interactive controls stay outside `summary` headers. Local actions sit in panel action rows or the upper project toolbar.
 - Workbench zone headings separate parameters, viewport, equipment, diagnostics, and export/data without turning every zone into nested cards.
+- The engineering summary uses teal/cyan instrument wash, not amber or coffee, unless it is showing an actual warning or experimental status chip.
 
 ### Inputs
 - Native number/select/range controls are retained.
@@ -191,7 +194,7 @@ Shapes are precise and slightly technical: small-radius buttons and chips, mediu
 
 ### Preserve
 - Real product imagery in the hero.
-- Dark marine hero plus light engineering workbench contrast.
+- Dark marine hero plus cool light engineering workbench contrast.
 - Teal/cyan technical accent vocabulary.
 - Native controls with labels and units.
 - Coordinate convention, geometry mode labels, balance disclaimer, and export proximity.
@@ -206,10 +209,9 @@ Shapes are precise and slightly technical: small-radius buttons and chips, mediu
 
 ### Visual Debt
 - Workbench density is lower after UX-1 shell grouping, but equipment rows and diagnostics are still dense for larger projects.
-- 3D viewport lacks professional view controls, reset/orientation affordance, and accessible state summary.
+- Public hero still needs final MVP demo-project captures and metadata polish.
+- Equipment rows and diagnostics are still dense for larger projects.
 - Equipment list behaves like a wide spreadsheet strip on desktop and a long form on mobile.
-- Diagnostics are distributed rather than centralized.
-- Mobile works structurally but is not yet a refined demo/export flow.
 
 ### Missing Tokens
 - Surface elevation tokens beyond the two shadows.
