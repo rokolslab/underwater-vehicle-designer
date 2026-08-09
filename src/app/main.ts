@@ -153,7 +153,7 @@ function showScene3dFallback(message: string): void {
 
 function hideScene3dFallback(message: string): void {
   scene3dFallback.textContent = message;
-  scene3dFallback.classList.remove("is-hidden");
+  scene3dFallback.classList.add("is-hidden");
 }
 
 scene3dContainer.addEventListener("uvd:scene3d-status", (event) => {
@@ -166,7 +166,7 @@ scene3dContainer.addEventListener("uvd:scene3d-status", (event) => {
 
   if (detail.status === "contextRestored") {
     hideScene3dFallback("3D-контекст восстановлен. Если сцена не обновилась, используйте Fit model.");
-    logger.info("3d fallback recovered", { status: detail.status, reason: detail.reason });
+    logger.info("[FIX] 3d fallback recovered", { status: detail.status, reason: detail.reason, hidden: true });
   }
 });
 

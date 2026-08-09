@@ -263,6 +263,17 @@ describe("app DOM contract", () => {
     expect(scene3d).toContain("readonly failureReason: string | null");
   });
 
+  it("hides the 3D fallback after WebGL context restoration", () => {
+    const main = readFileSync("src/app/main.ts", "utf8");
+    const hideFallbackStart = main.indexOf("function hideScene3dFallback");
+    const hideFallbackEnd = main.indexOf("\n}", hideFallbackStart);
+    const hideFallback = main.slice(hideFallbackStart, hideFallbackEnd);
+
+    expect(hideFallbackStart).toBeGreaterThan(-1);
+    expect(hideFallback).toContain('scene3dFallback.classList.add("is-hidden")');
+    expect(hideFallback).not.toContain('scene3dFallback.classList.remove("is-hidden")');
+  });
+
   it("keeps static runtime status surfaces semantically marked", () => {
     const html = readFileSync("index.html", "utf8");
 
