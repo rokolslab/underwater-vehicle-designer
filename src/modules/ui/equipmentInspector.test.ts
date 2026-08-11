@@ -128,5 +128,8 @@ describe("makeInspectorViewModel", () => {
     expect(container.innerHTML).toContain('data-field="orientation"');
     expect(container.innerHTML).toContain('data-field="radius" type="number" inputmode="decimal"');
     expect(container.innerHTML).toContain('data-field="length" type="number" inputmode="decimal"');
+    expect(container.innerHTML.match(/data-action="nudge-equipment"/g)).toHaveLength(6);
+    expect(container.innerHTML.match(/data-direction="-1"/g)).toHaveLength(3);
+    expect(container.innerHTML.match(/data-direction="1"/g)).toHaveLength(3);
   });
 });

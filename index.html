@@ -21,7 +21,10 @@
             <span class="hero-code">UVD / MARINE GEOMETRY / 01</span>
           </div>
           <p class="hero-product">Underwater Vehicle Designer</p>
-          <h1>Проектируйте корпус.<br /><span>Видьте результат сразу.</span></h1>
+          <h1>
+            Проектируйте корпус.<br /><span>Видьте результат сразу.</span>
+            <small class="hero-prompt">(Нажми на кнопку - получишь результат.)</small>
+          </h1>
           <p class="hero-lead">
             Интерактивная инженерная среда для построения 2D/3D-обводов, проверки компоновки оборудования и экспорта проектных данных прямо в браузере.
           </p>
@@ -69,8 +72,6 @@
         <span><strong>Body/SNAME-NED</strong> X — нос; Y — правый борт; Z — вниз</span>
         <span class="axis-unit">Единицы: метры от центра корпуса</span>
       </aside>
-      <div id="project-import-notice" class="project-import-notice project-operation-status is-hidden" data-ui-status="normal" role="status" aria-live="polite" tabindex="-1"></div>
-
       <section class="workbench" aria-labelledby="workbench-title">
         <div class="workbench-shell-head">
           <section class="workbench-project-strip" aria-labelledby="workbench-title">
@@ -132,7 +133,19 @@
           </aside>
         </div>
 
-        <section class="workbench-zone hull-controls-zone" aria-labelledby="hull-controls-title">
+        <div id="project-import-notice" class="project-import-notice project-operation-status is-hidden" data-ui-status="normal" role="status" aria-live="polite" tabindex="-1"></div>
+
+        <nav id="workspace-tabs" class="workspace-tabs" aria-label="Рабочие области" role="tablist">
+          <button type="button" role="tab" data-workspace-tab="geometry" aria-selected="true">Geometry</button>
+          <button type="button" role="tab" data-workspace-tab="equipment" aria-selected="false">Equipment</button>
+          <button type="button" role="tab" data-workspace-tab="balance" aria-selected="false">Balance</button>
+          <button type="button" role="tab" data-workspace-tab="drawing" aria-selected="false">Drawing</button>
+          <button type="button" role="tab" data-workspace-tab="data" aria-selected="false">Data</button>
+        </nav>
+
+        <div id="primary-workspace" class="primary-workspace" data-active-workspace="geometry">
+
+        <section class="workbench-zone hull-controls-zone" data-workspace-context="geometry" aria-labelledby="hull-controls-title">
         <details class="control-panel panel-details" open>
           <summary class="data-header">
             <h2 id="hull-controls-title">Размерения</h2>
@@ -271,8 +284,8 @@
                 <button type="button" data-camera-preset="top">Сверху</button>
                 <button type="button" data-camera-preset="front">Спереди</button>
                 <button type="button" data-camera-preset="isometry">Изометрия</button>
-                <button id="scene3d-reset-camera" type="button">Reset camera</button>
-                <button id="scene3d-fit-model" type="button">Fit model</button>
+                <button id="scene3d-reset-camera" type="button">Reset</button>
+                <button id="scene3d-fit-model" type="button">Fit</button>
               </div>
             </div>
             <div id="hull-scene-3d" class="scene3d" tabindex="0" aria-label="3D-модель корпуса" aria-describedby="scene3d-description"></div>
@@ -284,7 +297,7 @@
           </div>
         </section>
 
-        <section class="workbench-zone equipment-zone" aria-labelledby="equipment-zone-title">
+        <section class="workbench-zone equipment-zone" data-workspace-context="equipment" aria-labelledby="equipment-zone-title">
           <div class="zone-heading">
             <h2 id="equipment-zone-title">Оборудование и размещение</h2>
             <p>Редактор оборудования остаётся отдельной зоной: строки не сжимаются рядом с viewport, статусы показывают проблемы компоновки текстом.</p>
@@ -304,7 +317,19 @@
         </div>
         </section>
 
-        <section class="workbench-zone diagnostics-zone" aria-labelledby="diagnostics-zone-title">
+        <details id="project-diagnostics-drawer" class="diagnostics-drawer panel-details" data-workspace-context="equipment">
+          <summary class="data-header">
+            <h2>Общие diagnostics проекта</h2>
+            <span class="details-action" aria-hidden="true"></span>
+          </summary>
+          <div id="diagnostics-panel" class="diagnostics-panel">
+            <div id="diagnostics-queue" class="diagnostics-queue"></div>
+            <div id="diagnostics-empty" class="diagnostics-empty is-hidden">Диагностика компоновки без замечаний</div>
+          </div>
+        </details>
+        </div>
+
+        <section id="balance-workspace" class="workbench-zone diagnostics-zone compatibility-workspace" data-compatibility-workspace="balance" aria-labelledby="diagnostics-zone-title" hidden>
           <div class="zone-heading">
             <h2 id="diagnostics-zone-title">Диагностика и equipment-only баланс</h2>
             <p>Предупреждения баланса явно относятся к оборудованию и не заменяют полный расчет гидростатики герметичного корпуса.</p>
@@ -368,18 +393,14 @@
           </dl>
           <div id="balance-warnings" class="balance-warning-summary">Нет оборудования для расчета баланса.</div>
         </details>
-        <div id="diagnostics-panel" class="diagnostics-panel">
-          <div id="diagnostics-queue" class="diagnostics-queue"></div>
-          <div id="diagnostics-empty" class="diagnostics-empty is-hidden">Диагностика компоновки без замечаний</div>
-        </div>
         </section>
 
-        <section class="workbench-zone export-data-zone" aria-labelledby="export-data-zone-title">
+        <section id="output-workspace" class="workbench-zone export-data-zone compatibility-workspace" aria-labelledby="export-data-zone-title" hidden>
           <div class="zone-heading">
             <h2 id="export-data-zone-title">Экспорт и данные</h2>
             <p>Экспорт остается рядом с тем инженерным представлением, которое он сохраняет.</p>
           </div>
-        <details class="theoretical-drawing-band panel-details" open>
+        <details class="theoretical-drawing-band panel-details" data-compatibility-workspace="drawing" open>
           <summary class="data-header">
             <h2>Теоретический чертеж</h2>
             <span class="details-action" aria-hidden="true"></span>
@@ -393,7 +414,7 @@
           <p id="theoretical-drawing-description" class="surface-description">Лист объединяет бок, полушироту и корпус в едином масштабе для проверки формы корпуса.</p>
         </details>
 
-        <details class="data-band panel-details" open>
+        <details class="data-band panel-details" data-compatibility-workspace="data" open>
           <summary class="data-header">
             <h2>Параметрические станции профиля</h2>
             <span class="details-action" aria-hidden="true"></span>

@@ -58,6 +58,11 @@
   --selection-accent: var(--status-selected-accent);
   --touch-target-min: 38px;
   --touch-target-comfortable: 44px;
+  --density-control: 34px;
+  --density-control-compact: 32px;
+  --density-tab: 40px;
+  --density-gap: 8px;
+  --density-panel-padding: 12px;
   --shadow: 0 18px 48px rgba(13, 36, 40, 0.1);
   --shadow-strong: 0 24px 80px rgba(1, 14, 19, 0.24);
   font-family: "Segoe UI Variable", "Segoe UI", Helvetica, Arial, sans-serif;
@@ -605,11 +610,150 @@ h1 span {
 }
 
 /* Workbench */
+.topbar {
+  min-height: 0;
+  grid-template-columns: 1fr;
+  padding: 20px 28px;
+}
+
+.hero-grid,
+.hero-visual,
+.hero-lead,
+.hero-actions,
+.hero-proof,
+.hero-code {
+  display: none;
+}
+
+.hero-meta {
+  margin-bottom: 12px;
+}
+
+.hero-copy h1 {
+  max-width: none;
+  font-size: 1.75rem;
+  line-height: 1.12;
+}
+
+.hero-copy h1 br {
+  display: none;
+}
+
 .workbench {
   display: grid;
   grid-template-columns: 1fr;
   gap: 18px;
   padding: 24px 0 64px;
+}
+
+.workspace-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  gap: 2px;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 4px;
+  background: rgba(255, 254, 253, 0.96);
+  box-shadow: 0 8px 20px rgba(13, 36, 40, 0.08);
+}
+
+.workspace-tabs button {
+  flex: 1 1 0;
+  min-width: 112px;
+  min-height: var(--touch-target-min);
+  border: 0;
+  border-radius: 4px;
+  color: var(--muted);
+  background: transparent;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.workspace-tabs button[aria-selected="true"] {
+  color: #fff;
+  background: var(--teal);
+}
+
+.primary-workspace {
+  display: grid;
+  grid-template-columns: minmax(230px, 280px) minmax(0, 1fr) minmax(300px, 360px);
+  grid-template-areas:
+    "context viewport inspector"
+    "diagnostics diagnostics diagnostics";
+  gap: 12px;
+  align-items: start;
+  min-width: 0;
+}
+
+.primary-workspace[hidden] {
+  display: none;
+}
+
+.primary-workspace .hull-controls-zone,
+.primary-workspace .equipment-band {
+  grid-area: context;
+}
+
+.primary-workspace .viewport-zone {
+  grid-area: viewport;
+}
+
+.primary-workspace .equipment-zone {
+  display: contents;
+}
+
+.primary-workspace .equipment-zone > .zone-heading,
+.primary-workspace .zone-heading {
+  display: none;
+}
+
+.primary-workspace .equipment-inspector {
+  grid-area: inspector;
+  max-height: calc(100vh - 104px);
+  margin-top: 0;
+  overflow: auto;
+}
+
+.primary-workspace .diagnostics-drawer {
+  grid-area: diagnostics;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--panel);
+}
+
+@media (min-width: 941px) {
+  .primary-workspace[data-active-workspace="equipment"] .diagnostics-drawer {
+    position: fixed;
+    right: max(24px, calc((100vw - 1472px) / 2));
+    bottom: 12px;
+    left: max(24px, calc((100vw - 1472px) / 2));
+    z-index: 30;
+    max-height: 38vh;
+    overflow: auto;
+    box-shadow: 0 12px 32px rgba(13, 36, 40, 0.18);
+  }
+}
+
+.primary-workspace[data-active-workspace="geometry"] {
+  grid-template-columns: minmax(280px, 350px) minmax(0, 1fr);
+  grid-template-areas:
+    "context viewport"
+    "diagnostics diagnostics";
+}
+
+.primary-workspace[data-active-workspace="geometry"] .equipment-band,
+.primary-workspace[data-active-workspace="geometry"] .equipment-inspector,
+.primary-workspace[data-active-workspace="geometry"] .diagnostics-drawer,
+.primary-workspace[data-active-workspace="equipment"] .hull-controls-zone {
+  display: none;
+}
+
+.compatibility-workspace[hidden],
+.compatibility-workspace [hidden] {
+  display: none;
 }
 
 .workbench-shell-head {
@@ -1322,6 +1466,52 @@ h2 {
   border-radius: 7px;
   padding: 11px;
   background: var(--field);
+}
+
+.equipment-row--compact {
+  grid-template-columns: minmax(0, 1fr) var(--touch-target-min);
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  padding: 10px;
+  cursor: pointer;
+}
+
+.equipment-compact-main {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.equipment-compact-main strong,
+.equipment-compact-main span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.equipment-compact-main span,
+.equipment-compact-position {
+  color: var(--muted);
+  font-size: 0.7rem;
+}
+
+.equipment-compact-position {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  font-family: "Cascadia Mono", "SFMono-Regular", Consolas, monospace;
+}
+
+.equipment-row--compact .equipment-status {
+  grid-column: 1 / 2;
+}
+
+.equipment-row--compact .equipment-delete {
+  grid-column: 2 / 3;
+  grid-row: 1;
 }
 
 .equipment-row--outsideHull,
@@ -2038,6 +2228,39 @@ tbody tr:hover {
   font-weight: 650;
 }
 
+.equipment-nudge-toolbar {
+  grid-column: 1 / -1;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 10px;
+}
+
+.equipment-nudge-toolbar label {
+  max-width: 180px;
+}
+
+.equipment-coordinate-control {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
+  align-items: end;
+}
+
+.equipment-nudge-buttons {
+  display: grid;
+  grid-template-columns: repeat(2, 34px);
+  gap: 3px;
+}
+
+.equipment-nudge-buttons button {
+  min-height: var(--touch-target-comfortable);
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  color: var(--teal-deep);
+  background: var(--field);
+  font-size: 1rem;
+  font-weight: 800;
+}
+
 .equipment-inspector-edit-grid input,
 .equipment-inspector-edit-grid select {
   width: 100%;
@@ -2154,6 +2377,121 @@ tbody tr:hover {
   }
 }
 
+@media (max-width: 1220px) {
+  .topbar {
+    grid-template-columns: 1fr;
+    padding: 20px 28px;
+  }
+
+  .primary-workspace {
+    grid-template-columns: minmax(210px, 240px) minmax(0, 1fr) minmax(280px, 310px);
+  }
+}
+
+@media (max-width: 940px) {
+  .primary-workspace,
+  .primary-workspace[data-active-workspace="geometry"] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "viewport"
+      "context"
+      "inspector"
+      "diagnostics";
+  }
+
+  .primary-workspace .viewport-zone {
+    position: sticky;
+    top: 56px;
+    z-index: 10;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    padding: 8px;
+    background: var(--paper);
+    box-shadow: 0 10px 24px rgba(13, 36, 40, 0.12);
+  }
+
+  .primary-workspace .equipment-inspector {
+    max-height: none;
+  }
+
+  .primary-workspace .scene3d-controls,
+  .primary-workspace .scene3d-camera-controls,
+  .primary-workspace .surface-description,
+  .primary-workspace .projection-convention {
+    display: none;
+  }
+
+  .primary-workspace .scene3d,
+  .primary-workspace .profile-canvas-wrapper {
+    height: 270px;
+    min-height: 0;
+    margin: 8px;
+  }
+
+  .primary-workspace .data-header {
+    padding: 8px 10px;
+  }
+}
+
+@media (max-width: 560px) {
+  .topbar {
+    padding: 16px;
+  }
+
+  .hero-copy h1 {
+    font-size: 1.35rem;
+  }
+
+  .workbench-shell-head {
+    display: block;
+  }
+
+  .engineering-summary-strip,
+  .workbench-project-strip > .workbench-shell-label,
+  .workbench-project-strip > h2,
+  .workbench-project-strip > p,
+  .workbench-toolbar-nav {
+    display: none;
+  }
+
+  .workbench-project-strip {
+    padding: 8px;
+  }
+
+  .workbench-toolbar {
+    margin: 0;
+    border: 0;
+    padding: 0;
+  }
+
+  .workspace-tabs button {
+    min-width: 92px;
+  }
+
+  .primary-workspace .viewport-zone {
+    top: 54px;
+  }
+
+  .viewport-summary {
+    display: none;
+  }
+
+  .primary-workspace .scene3d,
+  .primary-workspace .profile-canvas-wrapper {
+    height: 190px;
+  }
+
+  .primary-workspace .scene3d-panel > summary,
+  .primary-workspace .drawing-panel > summary {
+    display: none;
+  }
+
+  .equipment-inspector [data-field],
+  .equipment-coordinate-control {
+    scroll-margin-top: 410px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -2164,5 +2502,694 @@ tbody tr:hover {
   *::after {
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/* Milestone 1.1: bounded engineering workspaces and desktop density. */
+@media (min-width: 941px) {
+  html,
+  body[data-active-workspace="equipment"] {
+    height: 100%;
+  }
+
+  body[data-active-workspace="equipment"] {
+    overflow: hidden;
+  }
+
+  body[data-active-workspace="equipment"] .app-shell {
+    display: grid;
+    grid-template-rows: auto auto auto minmax(0, 1fr);
+    width: min(1600px, 100%);
+    height: 100dvh;
+    padding: 10px 14px;
+  }
+
+  body[data-active-workspace="geometry"] {
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+
+  body[data-active-workspace="geometry"] .app-shell {
+    width: min(1600px, 100%);
+    height: auto;
+    padding: 10px 14px;
+  }
+
+  body[data-active-workspace="geometry"] .topbar,
+  body[data-active-workspace="equipment"] .topbar {
+    border-radius: 7px;
+    padding: 8px 14px;
+  }
+
+  body[data-active-workspace="geometry"] .hero-meta,
+  body[data-active-workspace="equipment"] .hero-meta {
+    margin: 0;
+  }
+
+  body[data-active-workspace="geometry"] .hero-copy h1,
+  body[data-active-workspace="equipment"] .hero-copy h1 {
+    font-size: 1.18rem;
+  }
+
+  body[data-active-workspace="geometry"] .axis-convention,
+  body[data-active-workspace="equipment"] .axis-convention {
+    min-height: 30px;
+    margin-top: 6px;
+    padding: 5px 10px;
+    font-size: 0.7rem;
+  }
+
+  body[data-active-workspace="geometry"] .workbench,
+  body[data-active-workspace="equipment"] .workbench {
+    gap: 6px;
+    min-height: 0;
+    padding: 6px 0 0;
+  }
+
+  body[data-active-workspace="equipment"] .workbench {
+    grid-row: 4;
+    grid-template-rows: auto auto minmax(0, 1fr);
+  }
+
+  body[data-active-workspace="geometry"] .workbench {
+    grid-row: auto;
+    grid-template-rows: auto;
+    overflow: visible;
+  }
+
+  .workbench-shell-head {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .workbench-project-strip,
+  .engineering-summary-strip {
+    border-radius: 6px;
+    padding: 7px 9px;
+    box-shadow: none;
+  }
+
+  .workbench-project-strip > .workbench-shell-label,
+  .workbench-project-strip > h2,
+  .workbench-project-strip > p,
+  .workbench-toolbar-nav,
+  .engineering-summary-strip > .workbench-shell-label,
+  .engineering-summary-strip > h2 {
+    display: none;
+  }
+
+  .workbench-toolbar {
+    margin: 0;
+    border: 0;
+    padding: 0;
+  }
+
+  .project-actions {
+    flex-wrap: nowrap;
+  }
+
+  .actions button,
+  .compact-action {
+    min-height: var(--density-control);
+    padding: 0 10px;
+    font-size: 0.75rem;
+  }
+
+  .engineering-summary-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 5px;
+    margin: 0;
+  }
+
+  .engineering-summary-grid > div {
+    display: none;
+    min-height: 34px;
+    padding: 4px 7px;
+  }
+
+  .engineering-summary-grid > div:nth-child(1),
+  .engineering-summary-grid > div:nth-child(4),
+  .engineering-summary-grid > div:nth-child(5),
+  .engineering-summary-grid > div:nth-child(7) {
+    display: block;
+  }
+
+  .engineering-summary-grid dt {
+    font-size: 0.61rem;
+  }
+
+  .engineering-summary-grid dd {
+    margin-top: 2px;
+    font-size: 0.69rem;
+  }
+
+  .summary-status {
+    min-height: 20px;
+  }
+
+  .workspace-tabs {
+    position: static;
+    min-height: var(--density-tab);
+    border-radius: 6px;
+    padding: 2px;
+    box-shadow: none;
+  }
+
+  .workspace-tabs button {
+    min-height: 34px;
+    font-size: 0.76rem;
+  }
+
+  .primary-workspace[data-active-workspace="equipment"] {
+    grid-template-rows: minmax(0, 1fr) auto;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+    align-items: stretch;
+  }
+
+  .primary-workspace[data-active-workspace="equipment"] {
+    grid-template-columns: minmax(210px, 250px) minmax(0, 1fr) minmax(280px, 330px);
+  }
+
+  .primary-workspace[data-active-workspace="geometry"] {
+    grid-template-columns: minmax(300px, 350px) minmax(0, 1fr);
+    grid-template-rows: auto;
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+    align-items: start;
+  }
+
+  .primary-workspace .hull-controls-zone,
+  .primary-workspace .equipment-zone,
+  .primary-workspace .equipment-band,
+  .primary-workspace .viewport-zone,
+  .primary-workspace .equipment-inspector {
+    min-height: 0;
+    height: 100%;
+  }
+
+  .primary-workspace .equipment-zone {
+    overflow: hidden;
+  }
+
+  .primary-workspace .equipment-band {
+    display: grid;
+    grid-template-rows: auto auto minmax(0, 1fr);
+  }
+
+  .primary-workspace .equipment-list {
+    align-content: start;
+    min-height: 0;
+    overflow: auto;
+    padding: 8px;
+  }
+
+  .equipment-row--compact {
+    gap: 6px;
+    padding: 7px;
+  }
+
+  .equipment-row--selected::before {
+    right: 8px;
+    padding: 1px 6px;
+    font-size: 0.58rem;
+  }
+
+  .equipment-status,
+  .equipment-delete {
+    min-height: var(--density-control-compact);
+    height: var(--density-control-compact);
+  }
+
+  .data-header {
+    min-height: 38px;
+    gap: 8px;
+    padding: 5px 9px;
+  }
+
+  .data-header h2::before {
+    width: 23px;
+    height: 23px;
+  }
+
+  h2 {
+    gap: 7px;
+    font-size: 0.86rem;
+    letter-spacing: 0;
+  }
+
+  .details-action {
+    min-width: var(--density-control-compact);
+    min-height: var(--density-control-compact);
+    padding: 0;
+    font-size: 0;
+  }
+
+  .details-action::before {
+    content: "−";
+    font-size: 0.9rem;
+  }
+
+  .panel-details:not([open]) .details-action::before {
+    content: "+";
+  }
+
+  .panel-local-actions {
+    gap: 6px;
+    padding: 6px 8px;
+  }
+
+  .primary-workspace .equipment-inspector {
+    max-height: none;
+    margin: 0;
+    overflow: auto;
+  }
+
+  .equipment-inspector-details {
+    padding: 10px;
+  }
+
+  .equipment-inspector-title {
+    margin-bottom: 7px;
+    font-size: 0.88rem;
+  }
+
+  .equipment-inspector-edit-grid {
+    gap: 6px;
+    margin-bottom: 9px;
+  }
+
+  .equipment-inspector-edit-grid label {
+    gap: 3px;
+    font-size: 0.7rem;
+  }
+
+  .equipment-inspector-edit-grid input,
+  .equipment-inspector-edit-grid select {
+    min-height: var(--density-control);
+    padding: 0 8px;
+    font-size: 0.78rem;
+  }
+
+  .equipment-nudge-toolbar {
+    padding-bottom: 6px;
+  }
+
+  .equipment-coordinate-control {
+    gap: 4px;
+  }
+
+  .equipment-nudge-buttons {
+    grid-template-columns: repeat(2, 30px);
+  }
+
+  .equipment-nudge-buttons button {
+    min-height: var(--density-control);
+    font-size: 0.9rem;
+  }
+
+  .inspector-fields {
+    gap: 6px;
+  }
+
+  .inspector-field,
+  .inspector-field-group {
+    grid-template-columns: 116px minmax(0, 1fr);
+    gap: 6px;
+    font-size: 0.74rem;
+  }
+
+  .primary-workspace .viewport-zone {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 6px;
+    overflow: hidden;
+  }
+
+  .viewport-mode-controls {
+    flex-wrap: nowrap;
+    gap: 3px;
+    width: max-content;
+    border-radius: 5px;
+    padding: 3px;
+  }
+
+  .viewport-mode-button {
+    min-height: var(--density-control-compact);
+    padding: 0 10px;
+    font-size: 0.72rem;
+  }
+
+  .viewport-summary,
+  .primary-workspace .scene3d-panel > summary,
+  .primary-workspace .drawing-panel > summary,
+  .primary-workspace .surface-description,
+  .primary-workspace .projection-convention {
+    display: none;
+  }
+
+  .visualization-panels,
+  .visualization-panels[data-viewport-mode="split"] {
+    gap: 6px;
+    min-height: 0;
+    height: 100%;
+  }
+
+  .primary-workspace .scene3d-panel,
+  .primary-workspace .drawing-panel {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    min-height: 0;
+    height: 100%;
+    border-radius: 6px;
+    box-shadow: none;
+  }
+
+  .primary-workspace .scene3d-panel[hidden],
+  .primary-workspace .drawing-panel[hidden] {
+    display: none;
+  }
+
+  .scene3d-header {
+    display: grid;
+    gap: 5px;
+    border-bottom: 1px solid var(--line);
+    padding: 6px;
+  }
+
+  .scene3d-controls {
+    grid-template-columns: repeat(3, minmax(84px, 1fr));
+    gap: 5px;
+  }
+
+  .scene3d-controls label {
+    gap: 2px;
+    font-size: 0.67rem;
+  }
+
+  .scene3d-controls label:has(:disabled) {
+    display: none;
+  }
+
+  .control-grid input[type="number"],
+  .control-grid select,
+  .scene3d-controls input,
+  .scene3d-controls select {
+    min-height: var(--density-control);
+    padding: 0 8px;
+    font-size: 0.76rem;
+  }
+
+  .scene3d-camera-controls {
+    flex-wrap: nowrap;
+    gap: 4px;
+    margin: 0;
+  }
+
+  .scene3d-camera-controls button {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: var(--density-control-compact);
+    padding: 0 6px;
+    font-size: 0.68rem;
+  }
+
+  .primary-workspace .scene3d,
+  .primary-workspace .profile-canvas-wrapper {
+    width: auto;
+    height: auto;
+    min-height: 0;
+    margin: 6px;
+    border-radius: 5px;
+  }
+
+  .drawing-panel-actions.panel-local-actions {
+    padding: 5px 7px;
+  }
+
+  .primary-workspace .diagnostics-drawer {
+    position: static;
+    right: auto;
+    bottom: auto;
+    left: auto;
+    z-index: auto;
+    max-height: 210px;
+    overflow: auto;
+    box-shadow: none;
+  }
+
+  .hull-controls-zone {
+    container: geometry-context / inline-size;
+    overflow: hidden;
+  }
+
+  .primary-workspace[data-active-workspace="geometry"] .hull-controls-zone,
+  .primary-workspace[data-active-workspace="geometry"] .viewport-zone {
+    height: auto;
+  }
+
+  .primary-workspace[data-active-workspace="geometry"] .viewport-zone,
+  .primary-workspace[data-active-workspace="geometry"] .visualization-panels,
+  .primary-workspace[data-active-workspace="geometry"] .scene3d-panel,
+  .primary-workspace[data-active-workspace="geometry"] .drawing-panel {
+    min-height: 520px;
+  }
+
+  .hull-controls-zone .control-panel {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    height: 100%;
+    border-radius: 6px;
+    box-shadow: none;
+  }
+
+  .hull-controls-zone .control-grid {
+    align-content: start;
+    gap: var(--density-gap);
+    min-height: 0;
+    overflow: auto;
+    padding: var(--density-panel-padding);
+  }
+
+  .hull-controls-zone .control-cluster {
+    gap: var(--density-gap);
+    border-radius: 5px;
+    padding: 10px;
+  }
+
+  .hull-controls-zone .control-cluster legend {
+    font-size: 0.67rem;
+    letter-spacing: 0;
+  }
+
+  .hull-controls-zone .control-grid label {
+    gap: 3px;
+    font-size: 0.7rem;
+  }
+
+  .hull-controls-zone .geometry-formula {
+    min-height: 0;
+    max-height: 88px;
+    overflow: auto;
+    padding: 7px 8px;
+    overflow-wrap: anywhere;
+    font-size: 0.66rem;
+    line-height: 1.35;
+  }
+
+  @container geometry-context (max-width: 430px) {
+    .control-cluster,
+    .control-cluster--geometry {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .control-cluster--method,
+    .control-cluster--calculation {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .control-cluster--method .geometry-formula {
+      grid-column: 1;
+    }
+  }
+}
+
+body[data-active-workspace] {
+  background: var(--abyss);
+}
+
+.hero-prompt {
+  display: inline-block;
+  margin-left: 6px;
+  color: rgba(220, 238, 235, 0.72);
+  font-family: var(--font-body);
+  font-size: 0.68em;
+  font-weight: 600;
+}
+
+body[data-workbench-engaged="true"] .topbar,
+body[data-workbench-engaged="true"] .axis-convention {
+  display: none;
+}
+
+body[data-workbench-engaged="true"] .workbench {
+  padding-top: 0;
+}
+
+body[data-workbench-engaged="true"] .project-import-notice {
+  margin-top: 0;
+}
+
+@media (max-width: 560px) {
+  body[data-workbench-engaged="true"] .workbench-project-strip {
+    padding: 6px;
+  }
+
+  body[data-workbench-engaged="true"] .project-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 58px;
+    gap: 5px;
+    padding: 0;
+  }
+
+  body[data-workbench-engaged="true"] .project-actions button {
+    min-width: 0;
+    padding: 0 5px;
+    font-size: 0.7rem;
+    white-space: nowrap;
+  }
+}
+
+/* Milestone 1.2: one compact, scroll-reachable shell for every workspace. */
+@media (min-width: 941px) {
+  body[data-active-workspace] {
+    height: auto;
+    min-height: 100%;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+
+  body[data-active-workspace] .app-shell {
+    display: block;
+    width: min(1600px, 100%);
+    height: auto;
+    min-height: 100dvh;
+    padding: 10px 14px 18px;
+  }
+
+  body[data-active-workspace] .topbar {
+    min-height: 0;
+    border-radius: 7px;
+    padding: 6px 14px;
+  }
+
+  body[data-active-workspace] .hero-meta {
+    margin: 0;
+  }
+
+  body[data-active-workspace] .hero-copy h1 {
+    font-size: 1.18rem;
+  }
+
+  body[data-active-workspace] .axis-convention {
+    min-height: 30px;
+    margin-top: 6px;
+    padding: 5px 10px;
+    font-size: 0.7rem;
+  }
+
+  body[data-active-workspace] .workbench {
+    grid-row: auto;
+    grid-template-rows: auto;
+    gap: 6px;
+    min-height: 0;
+    overflow: visible;
+    padding: 6px 0 0;
+  }
+
+  .workspace-tabs {
+    min-height: 36px;
+  }
+
+  .workspace-tabs button {
+    min-height: 30px;
+    font-size: 0.72rem;
+  }
+
+  .primary-workspace[data-active-workspace="geometry"],
+  .primary-workspace[data-active-workspace="equipment"] {
+    grid-template-rows: auto auto;
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+    align-items: start;
+  }
+
+  .primary-workspace[data-active-workspace="equipment"] .equipment-zone,
+  .primary-workspace[data-active-workspace="equipment"] .equipment-band,
+  .primary-workspace[data-active-workspace="equipment"] .equipment-list,
+  .primary-workspace[data-active-workspace="equipment"] .viewport-zone,
+  .primary-workspace[data-active-workspace="equipment"] .equipment-inspector {
+    height: auto;
+    max-height: none;
+    overflow: visible;
+  }
+
+  .primary-workspace[data-active-workspace="equipment"] .equipment-list {
+    overflow-x: hidden;
+  }
+
+  .primary-workspace[data-active-workspace="geometry"] .viewport-zone,
+  .primary-workspace[data-active-workspace="equipment"] .viewport-zone {
+    min-height: 0;
+    overflow: visible;
+  }
+
+  .primary-workspace[data-active-workspace="geometry"] .visualization-panels,
+  .primary-workspace[data-active-workspace="equipment"] .visualization-panels,
+  .primary-workspace[data-active-workspace="geometry"] .scene3d-panel,
+  .primary-workspace[data-active-workspace="equipment"] .scene3d-panel,
+  .primary-workspace[data-active-workspace="geometry"] .drawing-panel,
+  .primary-workspace[data-active-workspace="equipment"] .drawing-panel {
+    height: auto;
+    min-height: 0;
+  }
+
+  .primary-workspace[data-active-workspace="geometry"] .scene3d,
+  .primary-workspace[data-active-workspace="equipment"] .scene3d,
+  .primary-workspace[data-active-workspace="geometry"] .profile-canvas-wrapper,
+  .primary-workspace[data-active-workspace="equipment"] .profile-canvas-wrapper {
+    height: clamp(340px, 48vh, 560px);
+    min-height: 340px;
+  }
+
+  .viewport-mode-controls {
+    gap: 3px;
+    border: 0;
+    padding: 0;
+    background: transparent;
+  }
+
+  .viewport-mode-button {
+    min-height: 30px;
+    padding: 0 8px;
+    font-size: 0.68rem;
+  }
+
+  .primary-workspace[data-active-workspace="equipment"] .diagnostics-drawer {
+    position: static;
+    inset: auto;
+    grid-area: diagnostics;
+    width: auto;
+    max-height: none;
+    overflow: visible;
+    box-shadow: none;
+  }
+
+  .compatibility-workspace,
+  .compatibility-output-workspace {
+    margin-top: 0;
   }
 }

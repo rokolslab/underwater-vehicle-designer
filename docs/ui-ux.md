@@ -62,33 +62,41 @@ Non-goals for this increment: workbench shell redesign, public hero redesign, fr
 
 Локальный набор шрифтов для будущего визуального сравнения хранится в [`design-assets/fonts/`](../design-assets/fonts/README.md). Каталог содержит WOFF2-файлы с кириллицей, лицензии и справку по Onest, Manrope, Golos Text, Commissioner, IBM Plex Sans и IBM Plex Mono. Эти шрифты пока не подключены к сайту и не являются частью текущей дизайн-системы.
 
-## Page Structure
+## Application Shell And Workspaces
 
-Workbench теперь имеет явный desktop shell:
+Workbench организован как task-oriented application shell:
 
-- верхняя project toolbar содержит JSON-сохранение, JSON-загрузку, `Сброс` и навигационные якоря по рабочим зонам;
-- компактная инженерная сводка показывает размерения, режим, число станций, число объектов оборудования, applied viewport, import/export status, severity компоновки и equipment-only balance status из текущей `ProjectEvaluationPublication`;
-- параметры корпуса, viewport, оборудование, диагностика и экспорт/данные разделены как самостоятельные зоны первого уровня;
+- первый вход сохраняет компактный product header со слоганом и короткой подсказкой; первое действие внутри workbench переводит shell в engaged state, скрывает promotional header и coordinate strip, после чего `Сохранить проект` / `Загрузить проект` / `Сброс` становятся первой строкой интерфейса;
+- верхняя project toolbar содержит JSON-сохранение, JSON-загрузку и `Сброс`; workspace tabs являются основной desktop-навигацией, а legacy anchors остаются compatibility DOM navigation;
+- компактная desktop-сводка показывает размерения, число объектов оборудования, applied viewport и severity компоновки; остальные summary values остаются в DOM contract и compatibility surfaces;
+- tabs `Geometry`, `Equipment`, `Balance`, `Drawing`, `Data` переключают рабочий контекст;
+- Geometry и Equipment используют один persistent Canvas/Three.js viewport host, поэтому camera state и live visualization не теряются при смене инженерной задачи;
+- Balance, Drawing и Data остаются compatibility surfaces без глубокого redesign;
 - SVG/CSV exports остаются рядом с теми представлениями, которые они сохраняют, а не переезжают в project toolbar.
 
-Порядок рабочих зон и панелей на странице:
+Рабочие контексты:
 
 | Panel | Purpose |
 | --- | --- |
 | Project toolbar | JSON project operations, reset and anchors to workbench zones |
 | Engineering summary | Compact read-only overview from current inputs/evaluation |
-| `Размерения` | Основные параметры корпуса, метода и расчетных настроек |
-| `Viewport` | Browser-local переключатель `3D`, `Боковой вид`, `2D + 3D` |
+| `Geometry` | Размерения, метод, расчетные настройки и live viewport |
+| `Equipment` | Compact list, live viewport, contextual inspector и diagnostics drawer |
+| `Balance` | Compatibility surface equipment-only баланса |
+| `Drawing` | Compatibility surface теоретического чертежа и его SVG export |
+| `Data` | Compatibility surface таблицы станций и CSV export |
 | `Боковой вид` | 2D-профиль, сетка, точки, SVG export |
 | `3D корпус` | Three.js-просмотр, camera presets и сечения |
-| `Оборудование` | Добавление и редактирование объектов внутри корпуса |
-| `Баланс` | Масса, плавучесть, ЦТ, ЦВ и плечо |
-| `Теоретический чертеж` | Судостроительные проекции корпуса |
-| `Параметрические точки профиля` | Таблица станций и CSV export |
 
-Первый запуск открывает `3D`. Последний выбранный viewport mode восстанавливается из `localStorage`, но не входит в project JSON и не является dirty project state. `2D + 3D` доступен только на desktop ширине; на узком экране split runtime-coerced к single-pane mode без перезаписи сохраненного preference. На mobile пользователь видит applied mode в `#viewport-summary` и compact summary; если нужен SVG бокового вида, нужно переключиться в `Боковой вид`.
+Первый вход в Equipment открывает `3D` в X-Ray inspection mode. Последний явно выбранный viewport mode восстанавливается из `localStorage`, но не входит в project JSON и не является dirty project state. `Боковой вид` остается precision inspection mode. `2D + 3D` доступен только на desktop ширине; на узком экране split runtime-coerced к single-pane mode без перезаписи сохраненного preference.
 
-Mobile inspect/export flow рассчитан на один активный viewport: пользователь быстро проверяет summary, основные размерения, viewport, выбранное оборудование, диагностику и exports без split view.
+На desktop все workspaces сохраняют обычный document flow и page scrolling при нехватке высоты. Equipment удерживает compact list, live viewport и contextual inspector в одном desktop-ряду, но не блокирует доступ к нижней части интерфейса; canvas имеет responsive minimum height для читаемого полного корпуса. Global diagnostics располагаются следующим in-flow блоком и не перекрывают рабочие панели. Viewport mode `3D` / `Боковой вид` / `2D + 3D`, X-Ray/solid, opacity, section и camera actions собраны в compact toolbar над canvas. Disabled section-dependent controls не занимают место, пока соответствующее сечение не включено.
+
+Все workspace contexts используют непрерывный тёмный shell background. Светлый `paper` цвет принадлежит панелям и canvas, но не нижней части страницы под Balance, Drawing, Data или diagnostics.
+
+Единая desktop density для Geometry, Equipment, Balance, Drawing и Data использует 34px regular controls, 30-32px compact controls, 36px task-tab row, 12px panel padding и 6-8px related-control gaps. Основной текст остаётся 13-14px, labels — около 12px; numeric values сохраняют tabular treatment.
+
+На mobile tabs и project actions остаются доступны, а live viewport закрепляется над прокручиваемым Equipment inspector. Несущественные camera/section controls скрыты; desktop parity не имитируется ценой потери X/Y/Z context.
 
 ## Размерения
 
@@ -99,6 +107,8 @@ Mobile inspect/export flow рассчитан на один активный vie
 - `Расчётные настройки`: плотность воды для equipment-only balance.
 
 Project operations больше не дублируются внутри `Размерения`; они находятся в верхней toolbar. Все input/select IDs сохранены для текущего `src/modules/ui/controls.ts` и `src/app/main.ts` wiring.
+
+Desktop Geometry context является CSS size container. При узкой фактической ширине панели primary dimensions переходят в пары `L/lambda`, `B/H`, `stations/ЦВК`, независимо от общей ширины browser viewport. Method/formula и расчетные настройки переходят в одну колонку; formula text имеет пониженный visual weight, wrapping и собственный ограниченный overflow.
 
 Поля ввода:
 
@@ -146,20 +156,27 @@ Controls:
 | `Плоскость` | `XY`, `XZ` | Продольная секущая плоскость |
 | `Смещение` | число, м | Смещение продольной плоскости |
 | `Сбоку`, `Сверху`, `Спереди`, `Изометрия` | standard views | Детерминированные camera presets для Body XZ/XY/YZ и исходной изометрии |
-| `Reset camera` | button | Возвращает изометрию и fit текущей модели |
-| `Fit model` | button | Кадрирует текущий корпус без изменения project state |
+| `Reset` | button | Возвращает изометрию и fit текущей модели |
+| `Fit` | button | Кадрирует текущий корпус без изменения project state |
 
 Сечения доступны в обоих режимах отображения и задаются в Body: `X ∈ [-L/2,+L/2]`, плоскость `XY` означает `z = offset`, `XZ` — `y = offset`. Clipping сохраняет половины `x <= offset`, `z <= offset` или `y <= offset` соответственно; пределы offset используют `H/2` для `XY` и `B/2` для `XZ`. Section-dependent inputs отключаются, когда соответствующий тип сечения не активен. Оси в сцене подписаны: X — нос, Y — правый борт, Z — вниз.
 
 Viewport summary показывает текущий mode, активное сечение и численную прозрачность. Клавиатурные equivalents: стрелки вращают сцену, `+`/`-` меняют масштаб, `0` сбрасывает камеру, `F` кадрирует модель. При `prefers-reduced-motion` камера не анимируется: переходы instant.
 
-При раскрытии свернутой панели или переключении viewport mode приложение вызывает resize/rerender существующих adapters без повторного `deriveProject()`. Resize, смена section и переключение viewport не сбрасывают пользовательскую camera distance/orientation; auto-fit выполняется при первом hull render, изменении geometry signature или явном `Fit model`/`Reset camera`.
+При раскрытии свернутой панели или переключении viewport mode приложение вызывает resize/rerender существующих adapters без повторного `deriveProject()`. Resize, смена section и переключение viewport не сбрасывают пользовательскую camera distance/orientation; auto-fit выполняется при первом hull render, входе в Equipment после layout resize, import/reset, изменении geometry signature или явном `Fit`/`Reset`. Equipment X/Y/Z и nudge не выполняют auto-fit, поэтому camera не прыгает во время placement editing.
 
 Если WebGL недоступен или контекст потерян, показывается русское status-сообщение (`role="status"`, `aria-live="polite"`). 2D, таблицы и exports остаются доступными. Context restore показывает recoverable status и переиспользует последний render input без dump полного `ProfileSnapshot`.
 
 ## Оборудование
 
-Панель позволяет добавлять и редактировать объекты компоновки.
+Equipment workspace разделяет обзор и редактирование:
+
+- compact list используется для выбора и показывает имя, форму, массу, X/Y/Z и engineering status;
+- contextual inspector является единственным подробным editor выбранного объекта;
+- selected diagnostics постоянно находятся в inspector;
+- global project diagnostics открываются через compact bottom drawer;
+- X/Y/Z обновляют Canvas/Three.js и constraints через существующий `UpdateEquipment -> deriveProject -> publication` flow;
+- nudge `−/+` использует browser-validated шаги `0.01`, `0.05`, `0.10`, `0.50 м`, default `0.05 м`.
 
 Общие поля:
 
@@ -181,7 +198,7 @@ Status states:
 | `Пересечение` | Объект пересекается с другим объектом |
 | `Ошибка данных` | Некорректные масса, размеры, имя или координаты |
 
-Если пользователь нажимает `Добавить` в свернутой панели, панель автоматически раскрывается.
+`Добавить` автоматически выбирает новый объект. Selection остается отдельной от engineering status и не сериализуется в project JSON.
 
 ## Баланс
 

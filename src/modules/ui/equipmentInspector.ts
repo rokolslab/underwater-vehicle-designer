@@ -102,8 +102,23 @@ function option(value: string, label: string, selected: boolean): string {
   return `<option value="${value}"${selected ? " selected" : ""}>${label}</option>`;
 }
 
-function renderInspectorEditForm(item: EquipmentItem): string {
+function nudgeCoordinate(axis: "x" | "y" | "z", label: string, value: number): string {
+  return `<div class="equipment-coordinate-control">
+    <label><span>${label}</span><input data-field="${axis}" type="number" inputmode="decimal" step="0.01" value="${value}" /></label>
+    <div class="equipment-nudge-buttons" aria-label="Сдвиг по оси ${axis.toUpperCase()}">
+      <button type="button" data-action="nudge-equipment" data-axis="${axis}" data-direction="-1" title="Сдвинуть по ${axis.toUpperCase()} назад">−</button>
+      <button type="button" data-action="nudge-equipment" data-axis="${axis}" data-direction="1" title="Сдвинуть по ${axis.toUpperCase()} вперёд">+</button>
+    </div>
+  </div>`;
+}
+
+function renderInspectorEditForm(item: EquipmentItem, nudgeStepMeters: number): string {
   return `<form class="equipment-inspector-edit-grid" data-equipment-editor-id="${escapeHtml(item.id)}" aria-label="Редактирование выбранного оборудования">
+    <div class="equipment-nudge-toolbar">
+      <label><span>Шаг перемещения</span><select data-nudge-step>
+        ${[0.01, 0.05, 0.1, 0.5].map((step) => option(String(step), `${step.toFixed(2)} м`, step === nudgeStepMeters)).join("")}
+      </select></label>
+    </div>
     <label><span>Наименование</span><input data-field="name" type="text" value="${escapeHtml(item.name)}" /></label>
     <label><span>Форма</span><select data-field="shape">
       ${option("sphere", "Сфера", item.shape === "sphere")}
@@ -111,9 +126,9 @@ function renderInspectorEditForm(item: EquipmentItem): string {
       ${option("box", "Блок", item.shape === "box")}
     </select></label>
     <label><span>Масса, кг</span><input data-field="massKg" type="number" inputmode="decimal" min="0.001" step="0.1" value="${item.massKg}" /></label>
-    <label><span>X, м → нос</span><input data-field="x" type="number" inputmode="decimal" step="0.1" value="${item.position.x}" /></label>
-    <label><span>Y, м → правый борт</span><input data-field="y" type="number" inputmode="decimal" step="0.1" value="${item.position.y}" /></label>
-    <label><span>Z, м → вниз</span><input data-field="z" type="number" inputmode="decimal" step="0.1" value="${item.position.z}" /></label>
+    ${nudgeCoordinate("x", "X, м → нос", item.position.x)}
+    ${nudgeCoordinate("y", "Y, м → правый борт", item.position.y)}
+    ${nudgeCoordinate("z", "Z, м → вниз", item.position.z)}
     <label><span>Ось цилиндра</span><select data-field="orientation">
       ${option("x", "X — нос", item.orientation === "x")}
       ${option("y", "Y — правый борт", item.orientation === "y")}
@@ -123,14 +138,14 @@ function renderInspectorEditForm(item: EquipmentItem): string {
   </form>`;
 }
 
-function renderInspectorContent(vm: InspectorViewModel): string {
+function renderInspectorContent(vm: InspectorViewModel, nudgeStepMeters: number): string {
   if (vm.isEmpty) {
     return '<p class="equipment-inspector-empty">Выберите оборудование для просмотра параметров</p>';
   }
 
   let html = '<div class="equipment-inspector-details">';
   html += `<h3 class="equipment-inspector-title">${escapeHtml(vm.name ?? "")}</h3>`;
-  if (vm.item) html += renderInspectorEditForm(vm.item);
+  if (vm.item) html += renderInspectorEditForm(vm.item, nudgeStepMeters);
 
   html += '<dl class="inspector-fields">';
 
@@ -181,7 +196,42 @@ export function renderEquipmentInspector(
   items: readonly EquipmentItem[],
   selectedId: string | null,
   report?: EquipmentConstraintReport,
+  nudgeStepMeters = 0.05,
 ): void {
   const vm = makeInspectorViewModel(items, selectedId, report);
-  container.innerHTML = renderInspectorContent(vm);
+  if (patchActiveInspector(container, vm, nudgeStepMeters)) return;
+  container.innerHTML = renderInspectorContent(vm, nudgeStepMeters);
+}
+
+function patchActiveInspector(container: HTMLElement, vm: InspectorViewModel, nudgeStepMeters: number): boolean {
+  if (typeof document === "undefined") return false;
+  const active = document.activeElement;
+  if (!(active instanceof HTMLInputElement || active instanceof HTMLSelectElement)) return false;
+  if (!container.contains(active) || !vm.item) return false;
+
+  const currentForm = active.closest<HTMLFormElement>("[data-equipment-editor-id]");
+  if (!currentForm || currentForm.dataset.equipmentEditorId !== vm.item.id) return false;
+
+  const template = document.createElement("template");
+  template.innerHTML = renderInspectorContent(vm, nudgeStepMeters);
+  const nextDetails = template.content.querySelector<HTMLElement>(".equipment-inspector-details");
+  const nextForm = nextDetails?.querySelector<HTMLFormElement>("[data-equipment-editor-id]");
+  const currentDetails = currentForm.closest<HTMLElement>(".equipment-inspector-details");
+  if (!nextDetails || !nextForm || !currentDetails) return false;
+
+  const title = currentDetails.querySelector<HTMLElement>(".equipment-inspector-title");
+  const nextTitle = nextDetails.querySelector<HTMLElement>(".equipment-inspector-title");
+  if (title && nextTitle) title.textContent = nextTitle.textContent;
+
+  for (const nextControl of nextForm.querySelectorAll<HTMLInputElement | HTMLSelectElement>("[data-field]")) {
+    const field = nextControl.dataset.field;
+    if (!field) continue;
+    const currentControl = currentForm.querySelector<HTMLInputElement | HTMLSelectElement>(`[data-field="${CSS.escape(field)}"]`);
+    if (currentControl && currentControl !== active) currentControl.value = nextControl.value;
+  }
+
+  const currentFields = currentDetails.querySelector<HTMLElement>(".inspector-fields");
+  const nextFields = nextDetails.querySelector<HTMLElement>(".inspector-fields");
+  if (currentFields && nextFields) currentFields.replaceWith(nextFields);
+  return true;
 }

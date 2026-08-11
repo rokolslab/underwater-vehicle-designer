@@ -58,6 +58,8 @@ describe("app DOM contract", () => {
     const html = readFileSync("index.html", "utf8");
 
     expect(html).toContain("Underwater Vehicle Designer");
+    expect(html).toContain("(Нажми на кнопку - получишь результат.)");
+    expect(html).toContain('class="hero-prompt"');
     expect(html).toContain('/images/hero-hull-render.png');
     expect(html).toContain("Скриншот рабочей Three.js-сцены");
     expect(html).toContain('id="visualization"');
@@ -71,11 +73,20 @@ describe("app DOM contract", () => {
     expect(html).toContain('class="workbench-shell-head"');
     expect(html).toContain('class="workbench-project-strip" aria-labelledby="workbench-title"');
     expect(html).toContain('class="engineering-summary-strip" aria-labelledby="engineering-summary-title"');
-    expect(html).toContain('class="workbench-zone hull-controls-zone" aria-labelledby="hull-controls-title"');
+    expect(html).toContain('id="workspace-tabs"');
+    expect(html).toContain('data-workspace-tab="geometry"');
+    expect(html).toContain('data-workspace-tab="equipment"');
+    expect(html).toContain('data-workspace-tab="balance"');
+    expect(html).toContain('data-workspace-tab="drawing"');
+    expect(html).toContain('data-workspace-tab="data"');
+    expect(html).toContain('id="primary-workspace"');
+    expect(html).toContain('class="workbench-zone hull-controls-zone" data-workspace-context="geometry" aria-labelledby="hull-controls-title"');
     expect(html).toContain('class="workbench-zone viewport-zone" aria-labelledby="viewport-zone-title"');
-    expect(html).toContain('class="workbench-zone equipment-zone" aria-labelledby="equipment-zone-title"');
-    expect(html).toContain('class="workbench-zone diagnostics-zone" aria-labelledby="diagnostics-zone-title"');
-    expect(html).toContain('class="workbench-zone export-data-zone" aria-labelledby="export-data-zone-title"');
+    expect(html).toContain('class="workbench-zone equipment-zone" data-workspace-context="equipment" aria-labelledby="equipment-zone-title"');
+    expect(html).toContain('id="project-diagnostics-drawer"');
+    expect(html).toContain('data-compatibility-workspace="balance"');
+    expect(html).toContain('data-compatibility-workspace="drawing"');
+    expect(html).toContain('data-compatibility-workspace="data"');
     expect(html).toContain("Оборудование и размещение");
     expect(html).toContain("Диагностика и equipment-only баланс");
     expect(html).toContain("Координаты станций расчетного профиля");
@@ -84,8 +95,8 @@ describe("app DOM contract", () => {
     expect(html).toContain('<details id="scene3d-viewport-panel" class="scene3d-panel panel-details" open>');
     expect(html).toContain('<details class="equipment-band panel-details" open>');
     expect(html).toContain('<details class="balance-band panel-details">');
-    expect(html).toContain('<details class="theoretical-drawing-band panel-details" open>');
-    expect(html).toContain('<details class="data-band panel-details" open>');
+    expect(html).toContain('<details class="theoretical-drawing-band panel-details" data-compatibility-workspace="drawing" open>');
+    expect(html).toContain('<details class="data-band panel-details" data-compatibility-workspace="data" open>');
   });
 
   it("keeps project-level JSON and reset actions in the upper workbench toolbar", () => {

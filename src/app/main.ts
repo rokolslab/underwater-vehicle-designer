@@ -16,7 +16,7 @@ import { buildProjectJson } from "../modules/persistence/project-json";
 import { download } from "../modules/persistence/download";
 import { buildSvg } from "../modules/persistence/svg";
 import { buildTheoreticalDrawingSvg } from "../modules/persistence/theoretical-drawing-svg";
-import { renderEquipmentEditor, equipmentIdFromEvent, isEquipmentDeleteEvent, isEquipmentRowSelectionEvent, readEquipmentUpdate, updateEquipmentRowsInteraction, type EquipmentRenderSelection } from "../modules/ui/equipment";
+import { renderEquipmentCompactList, equipmentIdFromEvent, isEquipmentDeleteEvent, isEquipmentRowSelectionEvent, readEquipmentUpdate, updateEquipmentRowsInteraction, type EquipmentRenderSelection } from "../modules/ui/equipment";
 import { renderEquipmentInspector } from "../modules/ui/equipmentInspector";
 import { makeDiagnosticsViewModel, renderDiagnostics } from "../modules/ui/diagnostics";
 import { renderBalanceMetrics } from "../modules/ui/metrics";
@@ -32,7 +32,16 @@ import { logger } from "../shared/logger";
 import { createProjectEvaluationRuntime, type ProjectEvaluationPublication } from "./projectEvaluationRuntime";
 import { prepareProjectImport, type PreparedProjectImportResult } from "./projectImport";
 import { inputsAndViewToSerializableProject, type ProjectViewState } from "./projectProjection";
-import { readStoredViewportMode, writeStoredViewportMode, type ViewportMode } from "./viewportMode";
+import { readStoredViewportMode, viewportModeStorageKey, writeStoredViewportMode, type ViewportMode } from "./viewportMode";
+import {
+  activateWorkspace,
+  createWorkbenchShellState,
+  engageWorkbench,
+  isPrimaryWorkspace,
+  isWorkspaceId,
+  setNudgeStepMeters,
+  type WorkspaceId,
+} from "./workbenchShellState";
 import {
   createDefaultInteractionState,
   selectEquipment,
@@ -140,6 +149,12 @@ const uploadProjectJsonButton = requiredElement("#upload-project-json", HTMLButt
 const projectJsonInput = requiredElement("#project-json-input", HTMLInputElement);
 const downloadTheoreticalDrawingSvgButton = requiredElement("#download-theoretical-drawing-svg", HTMLButtonElement);
 const resetButton = requiredElement("#reset", HTMLButtonElement);
+const workbench = requiredElement(".workbench", HTMLElement);
+const workspaceTabs = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-workspace-tab]"));
+const primaryWorkspace = requiredElement("#primary-workspace", HTMLElement);
+const balanceWorkspace = requiredElement("#balance-workspace", HTMLElement);
+const outputWorkspace = requiredElement("#output-workspace", HTMLElement);
+const compatibilityWorkspacePanels = Array.from(document.querySelectorAll<HTMLElement>("[data-compatibility-workspace]"));
 
 const appState = createAppStateController(inputs);
 const hullScene3d = createHullScene3d(scene3dContainer);
@@ -218,6 +233,22 @@ let preferredViewportMode: ViewportMode = readStoredViewportMode();
 let appliedViewportMode: ViewportMode = preferredViewportMode;
 let latestProjectOperationText = "Готово";
 let latestProjectOperationStatus: UiSemanticStatus = "normal";
+let workbenchShellState = createWorkbenchShellState();
+let equipmentInspectionInitialized = false;
+let equipmentXrayDefaultActive = false;
+let sceneFitFrame: number | null = null;
+document.body.dataset.activeWorkspace = workbenchShellState.activeWorkspace;
+
+function markWorkbenchEngaged(): void {
+  const nextState = engageWorkbench(workbenchShellState);
+  if (nextState === workbenchShellState) return;
+  workbenchShellState = nextState;
+  document.body.dataset.workbenchEngaged = "true";
+}
+
+workbench.addEventListener("click", markWorkbenchEngaged, { capture: true });
+workbench.addEventListener("input", markWorkbenchEngaged, { capture: true });
+workbench.addEventListener("change", markWorkbenchEngaged, { capture: true });
 
 function viewportWidth(): number {
   return window.matchMedia("(max-width: 899px)").matches ? Math.min(window.innerWidth, 899) : window.innerWidth;
@@ -233,6 +264,50 @@ function applyCurrentViewportMode(): void {
     operationStatus: latestProjectOperationStatus,
   });
   logger.debug("viewport mode applied", { preferred: preferredViewportMode, applied: appliedMode, reason: preferredViewportMode === appliedMode ? "preferred" : "narrow-layout" });
+}
+
+function applyWorkspace(workspace: WorkspaceId): void {
+  workbenchShellState = activateWorkspace(workbenchShellState, workspace);
+  document.body.dataset.activeWorkspace = workspace;
+  primaryWorkspace.hidden = !isPrimaryWorkspace(workspace);
+  primaryWorkspace.dataset.activeWorkspace = workspace;
+  balanceWorkspace.hidden = workspace !== "balance";
+  outputWorkspace.hidden = workspace !== "drawing" && workspace !== "data";
+
+  for (const panel of compatibilityWorkspacePanels) {
+    const panelWorkspace = panel.dataset.compatibilityWorkspace;
+    if (panel === balanceWorkspace) continue;
+    panel.hidden = panelWorkspace !== workspace;
+  }
+
+  for (const tab of workspaceTabs) {
+    const selected = tab.dataset.workspaceTab === workspace;
+    tab.setAttribute("aria-selected", String(selected));
+    tab.tabIndex = selected ? 0 : -1;
+  }
+
+  if (workspace === "equipment" && !equipmentInspectionInitialized) {
+    equipmentInspectionInitialized = true;
+    equipmentXrayDefaultActive = true;
+    try {
+      if (localStorage.getItem(viewportModeStorageKey) === null) preferredViewportMode = "3d";
+    } catch {
+      preferredViewportMode = "3d";
+    }
+  }
+
+  const workspaceSceneSettings = workspace === "equipment" && equipmentXrayDefaultActive
+    ? { ...projectViewState.scene3dSettings, mode: "x-ray" as const }
+    : projectViewState.scene3dSettings;
+  writeScene3dControls(scene3dControls, workspaceSceneSettings);
+
+  if (isPrimaryWorkspace(workspace)) {
+    applyCurrentViewportMode();
+    projectEvaluationRuntime.rerender();
+    scheduleRenderResize();
+    if (workspace === "equipment") scheduleSceneFit();
+  }
+  logger.debug("workspace activated", { workspace });
 }
 
 function scene3dSectionSummary(settings: Scene3dSettings): string {
@@ -305,9 +380,15 @@ function renderPublication(publication: ProjectEvaluationPublication): void {
   const equipmentFocusState = focusedEquipmentField();
   const scene3dBounds = scene3dBoundsFromSnapshot(evaluation.hullGeometry);
   updateScene3dControlBounds(scene3dControls, scene3dBounds);
-  const scene3dSettings = normalizeScene3dSettings(projectViewState.scene3dSettings, scene3dBounds);
-  if (scene3dSettings !== projectViewState.scene3dSettings) {
-    replaceProjectViewState({ ...projectViewState, scene3dSettings });
+  const normalizedProjectSceneSettings = normalizeScene3dSettings(projectViewState.scene3dSettings, scene3dBounds);
+  if (normalizedProjectSceneSettings !== projectViewState.scene3dSettings) {
+    replaceProjectViewState({ ...projectViewState, scene3dSettings: normalizedProjectSceneSettings });
+    writeScene3dControls(scene3dControls, normalizedProjectSceneSettings);
+  }
+  const scene3dSettings = workbenchShellState.activeWorkspace === "equipment" && equipmentXrayDefaultActive
+    ? { ...normalizedProjectSceneSettings, mode: "x-ray" as const }
+    : normalizedProjectSceneSettings;
+  if (workbenchShellState.activeWorkspace === "equipment" && equipmentXrayDefaultActive) {
     writeScene3dControls(scene3dControls, scene3dSettings);
   }
   updateScene3dSectionControlState(scene3dControls);
@@ -337,7 +418,7 @@ function renderPublication(publication: ProjectEvaluationPublication): void {
   renderCanvasInteractionOverlay(overlayCanvas, canvas, evaluation.hullGeometry, inputsSnapshot.equipment, interaction);
   renderTheoreticalDrawing(theoreticalDrawingCanvas, evaluation.theoreticalDrawing);
   renderEquipment(publication);
-  renderEquipmentInspector(equipmentInspector, inputsSnapshot.equipment, currentInteraction.selectedEquipmentId, evaluation.constraints);
+  renderEquipmentInspector(equipmentInspector, inputsSnapshot.equipment, currentInteraction.selectedEquipmentId, evaluation.constraints, workbenchShellState.nudgeStepMeters);
   restoreEquipmentFocus(equipmentFocusState);
   renderDiagnostics(
     diagnosticsQueue,
@@ -383,6 +464,15 @@ function scheduleRenderResize(): void {
   resizeFrame = window.requestAnimationFrame(() => {
     resizeFrame = null;
     renderCurrentViewsForSize();
+  });
+}
+
+function scheduleSceneFit(): void {
+  if (sceneFitFrame !== null) window.cancelAnimationFrame(sceneFitFrame);
+  sceneFitFrame = window.requestAnimationFrame(() => {
+    sceneFitFrame = null;
+    renderCurrentViewsForSize();
+    hullScene3d.fitModel();
   });
 }
 
@@ -440,7 +530,7 @@ function renderEquipment(publication: ProjectEvaluationPublication): void {
     selectedEquipmentId: currentInteraction.selectedEquipmentId,
     hoveredEquipmentId: currentInteraction.hoveredEquipmentId,
   };
-  renderEquipmentEditor(equipmentList, publication.inputsSnapshot.equipment, publication.evaluation.constraints, selection);
+  renderEquipmentCompactList(equipmentList, publication.inputsSnapshot.equipment, publication.evaluation.constraints, selection);
   prevInteractionState = currentInteraction;
 }
 
@@ -492,7 +582,7 @@ function renderInteractionViews(): void {
   };
 
   if (currentInteraction.selectedEquipmentId !== prevInteractionState.selectedEquipmentId) {
-    renderEquipmentInspector(equipmentInspector, publication.inputsSnapshot.equipment, currentInteraction.selectedEquipmentId, publication.evaluation.constraints);
+    renderEquipmentInspector(equipmentInspector, publication.inputsSnapshot.equipment, currentInteraction.selectedEquipmentId, publication.evaluation.constraints, workbenchShellState.nudgeStepMeters);
   }
 
   renderCanvasInteractionOverlay(overlayCanvas, canvas, publication.evaluation.hullGeometry, publication.inputsSnapshot.equipment, interaction);
@@ -600,6 +690,7 @@ function applyPreparedProjectImport(result: Extract<PreparedProjectImportResult,
   try {
     setInteractionState(createDefaultInteractionState(), "import");
     renderCommittedState(committed);
+    scheduleSceneFit();
   } catch (error) {
     window.alert("Проект импортирован, но не удалось обновить отображение.");
   }
@@ -730,6 +821,7 @@ bindScene3dControls(scene3dControls, () => {
   const publication = projectEvaluationRuntime.getPublication();
   if (!publication) return;
   const scene3dSettings = normalizeScene3dSettings(readScene3dControls(scene3dControls), scene3dBoundsFromSnapshot(publication.evaluation.hullGeometry));
+  equipmentXrayDefaultActive = false;
   replaceProjectViewState({ ...projectViewState, scene3dSettings });
   updateScene3dSectionControlState(scene3dControls);
   renderViewportSummary(scene3dSettings);
@@ -740,6 +832,22 @@ bindViewportModeControls(viewportModeControls, (mode) => {
   applyCurrentViewportMode();
   scheduleRenderResize();
 });
+
+for (const tab of workspaceTabs) {
+  tab.addEventListener("click", () => {
+    const workspace = tab.dataset.workspaceTab;
+    if (isWorkspaceId(workspace)) applyWorkspace(workspace);
+  });
+  tab.addEventListener("keydown", (event) => {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    event.preventDefault();
+    const currentIndex = workspaceTabs.indexOf(tab);
+    const direction = event.key === "ArrowRight" ? 1 : -1;
+    const nextTab = workspaceTabs[(currentIndex + direction + workspaceTabs.length) % workspaceTabs.length];
+    nextTab?.focus();
+    nextTab?.click();
+  });
+}
 for (const button of cameraPresetButtons) {
   button.addEventListener("click", () => {
     const preset = button.dataset.cameraPreset;
@@ -764,6 +872,10 @@ window.addEventListener("beforeunload", () => {
   if (resizeFrame !== null) {
     window.cancelAnimationFrame(resizeFrame);
     resizeFrame = null;
+  }
+  if (sceneFitFrame !== null) {
+    window.cancelAnimationFrame(sceneFitFrame);
+    sceneFitFrame = null;
   }
   resizeObserver?.disconnect();
   hullScene3d.dispose();
@@ -842,6 +954,14 @@ equipmentList.addEventListener("input", (event) => {
 equipmentInspector.addEventListener("change", (event) => {
   const target = event.target;
   if (!(target instanceof HTMLElement)) return;
+  if (target instanceof HTMLSelectElement && target.matches("[data-nudge-step]")) {
+    const requestedStep = Number(target.value);
+    if ([0.01, 0.05, 0.1, 0.5].includes(requestedStep)) {
+      workbenchShellState = setNudgeStepMeters(workbenchShellState, requestedStep);
+    }
+    return;
+  }
+  if (target instanceof HTMLInputElement) return;
   commitEquipmentEditFromElement(target, "change");
 });
 
@@ -849,6 +969,25 @@ equipmentInspector.addEventListener("input", (event) => {
   const target = event.target;
   if (!(target instanceof HTMLElement) || target instanceof HTMLSelectElement) return;
   commitEquipmentEditFromElement(target, "input");
+});
+
+equipmentInspector.addEventListener("click", (event) => {
+  const target = event.target;
+  if (!(target instanceof HTMLElement)) return;
+  const button = target.closest<HTMLButtonElement>('[data-action="nudge-equipment"]');
+  if (!button) return;
+  const axis = button.dataset.axis;
+  const direction = Number(button.dataset.direction);
+  if ((axis !== "x" && axis !== "y" && axis !== "z") || (direction !== -1 && direction !== 1)) return;
+
+  const selectedId = getInteractionState().selectedEquipmentId;
+  const selected = projectStore.getSnapshot().equipment.find((item) => item.id === selectedId);
+  if (!selected) return;
+  const position = {
+    ...selected.position,
+    [axis]: Number((selected.position[axis] + workbenchShellState.nudgeStepMeters * direction).toFixed(4)),
+  };
+  commitProjectCommand({ type: "UpdateEquipment", id: selected.id, update: { position } });
 });
 
 equipmentList.addEventListener("keydown", (event) => {
@@ -1068,6 +1207,7 @@ resetButton.addEventListener("click", () => {
   writeScene3dControls(scene3dControls, projectViewState.scene3dSettings);
   waterDensityInput.value = String(DEFAULT_WATER_DENSITY_KG_PER_M3);
   renderCommittedState(committed);
+  scheduleSceneFit();
 });
 
 try {

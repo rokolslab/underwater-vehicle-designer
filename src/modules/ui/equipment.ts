@@ -138,6 +138,29 @@ function renderItem(item: EquipmentItem, report: EquipmentConstraintReport | und
   `;
 }
 
+function renderCompactItem(item: EquipmentItem, report: EquipmentConstraintReport | undefined, index: number, selection?: EquipmentRenderSelection): string {
+  const status = equipmentStatus(report, item.id);
+  const semanticStatus = equipmentConstraintUiStatus(status);
+  const accessibilityIds = makeEquipmentAccessibilityIds(item.id, index);
+  const isSelected = selection?.selectedEquipmentId === item.id;
+  const isHovered = !isSelected && selection?.hoveredEquipmentId === item.id;
+  return `
+    <div id="${accessibilityIds.row}" class="equipment-row equipment-row--compact ${statusClass(status)} ${uiStatusClassName(semanticStatus)}${isSelected ? " equipment-row--selected" : ""}${isHovered ? " equipment-row--hovered" : ""}" data-equipment-id="${escapeHtml(item.id)}" ${uiStatusHtmlAttributes(semanticStatus)}${isSelected ? ' data-equipment-selected="true" aria-selected="true"' : ""} aria-labelledby="${accessibilityIds.nameLabel}" aria-describedby="${accessibilityIds.status}" tabindex="0">
+      <div class="equipment-compact-main">
+        <strong id="${accessibilityIds.nameLabel}">${escapeHtml(item.name)}</strong>
+        <span>${item.shape === "sphere" ? "Сфера" : item.shape === "cylinder" ? "Цилиндр" : "Блок"} · ${item.massKg.toLocaleString("ru-RU")} кг</span>
+      </div>
+      <div class="equipment-compact-position" aria-label="Положение Body/SNAME-NED">
+        <span>X ${item.position.x.toLocaleString("ru-RU")}</span>
+        <span>Y ${item.position.y.toLocaleString("ru-RU")}</span>
+        <span>Z ${item.position.z.toLocaleString("ru-RU")}</span>
+      </div>
+      ${renderStatus(item, report, accessibilityIds.status)}
+      <button class="equipment-delete" data-action="delete-equipment" type="button" aria-label="Удалить ${escapeHtml(item.name)}">×</button>
+    </div>
+  `;
+}
+
 function renderSummary(report: EquipmentConstraintReport | undefined): string {
   const issueCount = report?.issues.length ?? 0;
   if (issueCount === 0) return "";
@@ -155,6 +178,17 @@ export function renderEquipmentEditor(
     ? `${renderSummary(report)}${items.map((item, index) => renderItem(item, report, index, selection)).join("")}`
     : '<div class="equipment-empty">Список пуст</div>';
   logger.debug("equipment editor render completed", { count: items.length, issueCount: report?.issues.length ?? 0 });
+}
+
+export function renderEquipmentCompactList(
+  container: HTMLElement,
+  items: readonly EquipmentItem[],
+  report?: EquipmentConstraintReport,
+  selection?: EquipmentRenderSelection,
+): void {
+  container.innerHTML = items.length
+    ? items.map((item, index) => renderCompactItem(item, report, index, selection)).join("")
+    : '<div class="equipment-empty">Список пуст</div>';
 }
 
 export function updateEquipmentRowsInteraction(

@@ -26,6 +26,11 @@ async function selectViewportMode(page: Page, label: "3D" | "Боковой ви
   await expect(page.locator("#viewport-summary")).toContainText(label);
 }
 
+async function selectWorkspace(page: Page, label: "Geometry" | "Equipment" | "Balance" | "Drawing" | "Data"): Promise<void> {
+  await page.getByRole("tab", { name: label }).click();
+  await expect(page.getByRole("tab", { name: label })).toHaveAttribute("aria-selected", "true");
+}
+
 const importedProject = {
   schemaVersion: 2,
   coordinateSystem: "SNAME_NED_BODY_CENTER_V1",
@@ -90,6 +95,7 @@ async function downloadText(page: Page, selector: string): Promise<{ filename: s
 
 test("импорт, добавление оборудования и JSON round-trip сохраняют данные проекта", async ({ page }) => {
   await page.goto("/");
+  await selectWorkspace(page, "Equipment");
 
   await importProject(page);
   await expect(page.locator('#equipment-list [data-equipment-id="equipment-1"]')).toBeVisible();
@@ -114,6 +120,7 @@ test("импорт, добавление оборудования и JSON round-
 
 test("reset после импорта возвращает gravity к default и очищает оборудование", async ({ page }) => {
   await page.goto("/");
+  await selectWorkspace(page, "Equipment");
 
   await importProject(page);
   await expect(page.locator('#equipment-list [data-equipment-id="equipment-1"]')).toBeVisible();
@@ -160,8 +167,8 @@ test("invalid JSON import после изменения проекта не ме
 test("workbench shell показывает toolbar, сводку и grouped controls", async ({ page }) => {
   await page.goto("/");
 
-  await expect(page.getByRole("heading", { name: "Инженерный workbench корпуса" })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Переходы по рабочим зонам" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Проектируйте корпус.*Нажми на кнопку - получишь результат/ })).toBeVisible();
+  await expect(page.getByRole("tablist", { name: "Рабочие области" })).toBeVisible();
   await expect(page.locator(".workbench-toolbar").locator("#download-project-json")).toBeVisible();
   await expect(page.locator(".workbench-toolbar").locator("#upload-project-json")).toBeVisible();
   await expect(page.locator(".workbench-toolbar").locator("#reset")).toBeVisible();
@@ -177,9 +184,18 @@ test("workbench shell показывает toolbar, сводку и grouped cont
 
   await expect(page.locator("#viewport-summary")).toContainText("3D");
   await expect(page.locator("#hull-scene-3d")).toBeVisible();
+  await selectWorkspace(page, "Equipment");
+  await expect(page.locator("body")).toHaveAttribute("data-workbench-engaged", "true");
+  await expect(page.locator(".topbar")).toBeHidden();
+  await expect(page.locator(".axis-convention")).toBeHidden();
+  const projectActionsTop = await page.locator(".project-actions").evaluate((element) => element.getBoundingClientRect().top);
+  expect(projectActionsTop).toBeLessThan(30);
+  await selectWorkspace(page, "Geometry");
   await selectViewportMode(page, "Боковой вид");
   await expect(page.locator(".drawing-panel").locator("#download-svg")).toBeVisible();
+  await selectWorkspace(page, "Drawing");
   await expect(page.locator(".theoretical-drawing-band").locator("#download-theoretical-drawing-svg")).toBeVisible();
+  await selectWorkspace(page, "Data");
   await expect(page.locator(".data-band").locator("#download-csv")).toBeVisible();
 
   await page.keyboard.press("Tab");
@@ -191,7 +207,6 @@ test("SVG, CSV и теоретический SVG экспортируются и
   await selectViewportMode(page, "2D + 3D");
   await expect(page.locator("#profile-canvas")).toBeVisible();
   await expect(page.locator("#hull-scene-3d")).toBeVisible();
-  await expect(page.locator("#theoretical-drawing-canvas")).toBeVisible();
 
   await page.locator("#length").fill("8");
   await page.locator("#breadth").fill("3");
@@ -204,12 +219,15 @@ test("SVG, CSV и теоретический SVG экспортируются и
   expect(profileSvg.text).toContain("<svg");
   expect(profileSvg.text).toContain("+Z вниз");
 
+  await selectWorkspace(page, "Data");
   const csv = await downloadText(page, "#download-csv");
   expect(csv.filename).toBe("underwater-vehicle-profile.csv");
   expect(csv.text).toContain("N;s_m;body_x_m;half_breadth_y_m;top_z_m;bottom_z_m");
   expect(csv.text).toContain("23;8;-4;0;0;0");
   expect(csv.text).toMatch(/;\d+,\d+/);
 
+  await selectWorkspace(page, "Drawing");
+  await expect(page.locator("#theoretical-drawing-canvas")).toBeVisible();
   const theoreticalSvg = await downloadText(page, "#download-theoretical-drawing-svg");
   expect(theoreticalSvg.filename).toBe("underwater-vehicle-theoretical-drawing.svg");
   expect(theoreticalSvg.text).toContain("<svg");
@@ -222,7 +240,7 @@ test("mobile viewport сохраняет доступность основных
 
   await expect(page.locator("#length")).toBeVisible();
   await expect(page.locator("#download-project-json")).toBeVisible();
-  await expect(page.locator("#summary-dimensions")).toBeVisible();
+  await selectWorkspace(page, "Equipment");
   await expect(page.locator("#add-equipment")).toBeVisible();
   await expect(page.locator("#hull-scene-3d")).toBeVisible();
   await selectViewportMode(page, "Боковой вид");
@@ -237,6 +255,7 @@ test("mobile viewport сохраняет доступность основных
 
 test("equipment row click selection синхронизирует inspector и 2D/3D", async ({ page }) => {
   await page.goto("/");
+  await selectWorkspace(page, "Equipment");
   await page.locator("#add-equipment").click();
   await expect(page.locator("#equipment-list [data-equipment-id]")).toHaveCount(1);
 
@@ -245,9 +264,219 @@ test("equipment row click selection синхронизирует inspector и 2D
   await expect(page.locator(".equipment-inspector-details")).toBeVisible();
 });
 
+test("rapid equipment inspector editing не вызывает render runtime errors", async ({ page }) => {
+  const runtimeErrors: string[] = [];
+  page.on("pageerror", (error) => runtimeErrors.push(error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error") runtimeErrors.push(message.text());
+  });
+
+  await page.goto("/");
+  await selectWorkspace(page, "Equipment");
+  await page.locator("#add-equipment").click();
+
+  for (const [field, values] of [
+    ["x", ["1", "1.2", "-0.25", "0.25"]],
+    ["y", ["0.1", "-0.1", "0.05"]],
+    ["z", ["0.2", "-0.2", "0"]],
+  ] as const) {
+    const input = page.locator(`#equipment-inspector [data-field="${field}"]`);
+    for (const value of values) await input.fill(value);
+    await expect(input).toHaveValue(values.at(-1) ?? "");
+  }
+
+  await page.waitForTimeout(100);
+  expect(runtimeErrors).toEqual([]);
+});
+
+test("Equipment workspace поддерживает live X Y Z, nudge и согласованный engineering status", async ({ page }) => {
+  const runtimeErrors: string[] = [];
+  page.on("pageerror", (error) => runtimeErrors.push(error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error") runtimeErrors.push(message.text());
+  });
+  await page.addInitScript(() => localStorage.clear());
+  await page.goto("/");
+  await selectWorkspace(page, "Equipment");
+
+  await expect(page.locator("#visualization-panels")).toHaveAttribute("data-viewport-mode", "3d");
+  await expect(page.locator("#scene3d-mode")).toHaveValue("x-ray");
+  await page.locator("#add-equipment").click();
+  await expect(page.locator("[data-equipment-selected]")).toHaveCount(1);
+  await expect(page.locator("#equipment-inspector [data-equipment-editor-id]")).toBeVisible();
+  await expect(page.locator("#hull-scene-3d canvas")).toBeVisible();
+
+  const x = page.locator('#equipment-inspector [data-field="x"]');
+  const y = page.locator('#equipment-inspector [data-field="y"]');
+  const z = page.locator('#equipment-inspector [data-field="z"]');
+  await x.fill("0.2");
+  await y.fill("0.15");
+  await z.fill("-0.1");
+  await expect(page.locator(".equipment-compact-position")).toContainText("X 0,2");
+  await expect(page.locator(".equipment-compact-position")).toContainText("Y 0,15");
+  await expect(page.locator(".equipment-compact-position")).toContainText("Z -0,1");
+
+  await page.locator("#equipment-inspector [data-nudge-step]").selectOption("0.05");
+  await page.locator('#equipment-inspector [data-action="nudge-equipment"][data-axis="x"][data-direction="1"]').click();
+  await expect(x).toHaveValue("0.25");
+
+  await x.fill("8");
+  await expect(page.locator("[data-equipment-selected]")).toHaveAttribute("data-ui-status", "error");
+  await expect(page.locator("#equipment-inspector")).toContainText(/Вне корпуса|Ошибка данных/);
+  await expect(page.locator(".diagnostics-entry[data-diagnostics-target]").first()).toBeAttached();
+
+  await x.fill("0");
+  await expect(page.locator("[data-equipment-selected]")).toHaveAttribute("data-ui-status", "normal");
+  await expect(page.locator("#equipment-inspector")).toContainText("Норма");
+
+  const exported = JSON.parse((await downloadText(page, "#download-project-json")).text) as {
+    project: {
+      equipment: Array<{ position: { x: number; y: number; z: number } }>;
+      scene3dSettings: { mode: string };
+    };
+  };
+  expect(exported.project.equipment[0]?.position).toEqual({ x: 0, y: 0.15, z: -0.1 });
+  expect(exported.project.scene3dSettings.mode).toBe("solid");
+  expect(runtimeErrors).toEqual([]);
+});
+
+test("Equipment desktop workspace keeps list, live canvas and X Y Z scroll-reachable", async ({ page }) => {
+  await enableE2EHooks(page);
+
+  for (const viewport of [{ width: 1600, height: 900 }, { width: 1280, height: 800 }]) {
+    await page.setViewportSize(viewport);
+    await page.addInitScript(() => localStorage.clear());
+    await page.goto("/");
+    await selectWorkspace(page, "Equipment");
+    await page.locator("#add-equipment").click();
+    await page.locator("#add-equipment").click();
+    await page.locator("#add-equipment").click();
+    await page.waitForTimeout(100);
+
+    const selectedRow = page.locator("[data-equipment-selected]");
+    const scene = page.locator("#hull-scene-3d");
+    const x = page.locator('#equipment-inspector [data-field="x"]');
+    const y = page.locator('#equipment-inspector [data-field="y"]');
+    const z = page.locator('#equipment-inspector [data-field="z"]');
+    await expect(selectedRow).toBeInViewport();
+    await expect(scene).toBeInViewport();
+    await expect(x).toBeInViewport();
+    await expect(y).toBeInViewport();
+    await expect(z).toBeInViewport();
+
+    const layout = await page.evaluate(() => {
+      const sceneRect = document.querySelector("#hull-scene-3d")?.getBoundingClientRect();
+      const diagnostics = document.querySelector("#project-diagnostics-drawer")?.getBoundingClientRect();
+      const columns = [
+        document.querySelector(".equipment-band")?.getBoundingClientRect(),
+        document.querySelector(".viewport-zone")?.getBoundingClientRect(),
+        document.querySelector("#equipment-inspector")?.getBoundingClientRect(),
+      ].filter((rect): rect is DOMRect => Boolean(rect));
+      return {
+        bodyOverflowY: getComputedStyle(document.body).overflowY,
+        documentWidth: document.documentElement.scrollWidth,
+        documentHeight: document.documentElement.scrollHeight,
+        viewportWidth: window.innerWidth,
+        viewportHeight: window.innerHeight,
+        sceneHeight: sceneRect?.height ?? 0,
+        diagnosticsPosition: getComputedStyle(document.querySelector("#project-diagnostics-drawer")!).position,
+        diagnosticsTop: diagnostics?.top ?? 0,
+        columnsBottom: Math.max(...columns.map((rect) => rect.bottom)),
+      };
+    });
+    expect(layout.bodyOverflowY).not.toBe("hidden");
+    expect(layout.documentWidth).toBeLessThanOrEqual(layout.viewportWidth + 1);
+    expect(layout.sceneHeight).toBeGreaterThanOrEqual(340);
+    expect(layout.diagnosticsPosition).toBe("static");
+    expect(layout.diagnosticsTop).toBeGreaterThanOrEqual(layout.columnsBottom - 1);
+
+    if (viewport.height === 800) {
+      expect(layout.documentHeight).toBeGreaterThan(layout.viewportHeight);
+      await page.evaluate(() => window.scrollTo(0, 160));
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+      await page.evaluate(() => window.scrollTo(0, 0));
+    }
+
+    const cameraBefore = await page.evaluate(() => {
+      const hooks = (window as unknown as { __UVD_E2E__?: UvdE2EHooks }).__UVD_E2E__;
+      return hooks?.scene3dCameraState?.() ?? null;
+    });
+    await page.locator('#equipment-inspector [data-action="nudge-equipment"][data-axis="x"][data-direction="1"]').click();
+    const cameraAfter = await page.evaluate(() => {
+      const hooks = (window as unknown as { __UVD_E2E__?: UvdE2EHooks }).__UVD_E2E__;
+      return hooks?.scene3dCameraState?.() ?? null;
+    });
+    expect(cameraBefore).not.toBeNull();
+    expect(cameraAfter).toEqual(cameraBefore);
+  }
+});
+
+test("Geometry desktop context is container-aware and has no horizontal clipping", async ({ page }) => {
+  for (const viewport of [{ width: 1600, height: 900 }, { width: 1280, height: 800 }]) {
+    await page.setViewportSize(viewport);
+    await page.goto("/");
+    await selectWorkspace(page, "Geometry");
+
+    const clipping = await page.evaluate(() => {
+      const panel = document.querySelector<HTMLElement>(".hull-controls-zone");
+      const panelRect = panel?.getBoundingClientRect();
+      const controls = Array.from(panel?.querySelectorAll<HTMLElement>("input, select, .geometry-formula") ?? []);
+      return {
+        bodyOverflowY: getComputedStyle(document.body).overflowY,
+        bodyBackgroundImage: getComputedStyle(document.body).backgroundImage,
+        pageWidth: document.documentElement.scrollWidth,
+        viewportWidth: window.innerWidth,
+        panelScrollWidth: panel?.scrollWidth ?? 0,
+        panelClientWidth: panel?.clientWidth ?? 0,
+        outside: controls.some((control) => {
+          const rect = control.getBoundingClientRect();
+          return !panelRect || rect.left < panelRect.left - 1 || rect.right > panelRect.right + 1;
+        }),
+      };
+    });
+
+    expect(clipping.pageWidth).toBeLessThanOrEqual(clipping.viewportWidth + 1);
+    expect(clipping.bodyOverflowY).not.toBe("hidden");
+    expect(clipping.bodyBackgroundImage).toBe("none");
+    expect(clipping.panelScrollWidth).toBeLessThanOrEqual(clipping.panelClientWidth + 1);
+    expect(clipping.outside).toBe(false);
+    await expect(page.locator("#hull-scene-3d")).toBeInViewport();
+  }
+});
+
+test("Geometry can use page scroll while compatibility workspaces keep the continuous shell background", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 500 });
+  await page.goto("/");
+  await selectWorkspace(page, "Geometry");
+  const geometryHeight = await page.evaluate(() => ({
+    documentHeight: document.documentElement.scrollHeight,
+    viewportHeight: window.innerHeight,
+  }));
+  expect(geometryHeight.documentHeight).toBeGreaterThan(geometryHeight.viewportHeight);
+  await page.evaluate(() => window.scrollTo(0, 120));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+
+  for (const workspace of ["Balance", "Drawing", "Data"] as const) {
+    await selectWorkspace(page, workspace);
+    const presentation = await page.evaluate(() => ({
+      backgroundImage: getComputedStyle(document.body).backgroundImage,
+      backgroundColor: getComputedStyle(document.body).backgroundColor,
+      overflowY: getComputedStyle(document.body).overflowY,
+      topbarHeight: document.querySelector(".topbar")?.getBoundingClientRect().height ?? 0,
+      tabHeight: document.querySelector('[role="tab"]')?.getBoundingClientRect().height ?? 0,
+    }));
+    expect(presentation.backgroundImage).toBe("none");
+    expect(presentation.backgroundColor).toBe("rgb(7, 25, 31)");
+    expect(presentation.overflowY).not.toBe("hidden");
+    expect(presentation.topbarHeight).toBeLessThan(100);
+    expect(presentation.tabHeight).toBeLessThanOrEqual(32);
+  }
+});
+
 test("canvas click selection выбирает оборудование по координатам и проверяет выбранный equipmentId", async ({ page }) => {
   await enableE2EHooks(page);
   await page.goto("/");
+  await selectWorkspace(page, "Equipment");
   await selectViewportMode(page, "Боковой вид");
   await importProject(page);
   await expect(page.locator('#equipment-list [data-equipment-id="equipment-1"]')).toBeVisible();
@@ -272,14 +501,16 @@ test("canvas click selection выбирает оборудование по ко
 
 test("diagnostics entry click навигирует к equipment row вне корпуса", async ({ page }) => {
   await page.goto("/");
+  await selectWorkspace(page, "Equipment");
   await importProject(page);
   await expect(page.locator('#equipment-list [data-equipment-id="equipment-1"]')).toBeVisible();
 
-  const row = page.locator('#equipment-list [data-equipment-id="equipment-1"]');
-  const xInput = row.locator('[data-field="x"]');
+  await page.locator('#equipment-list [data-equipment-id="equipment-1"]').click();
+  const xInput = page.locator('#equipment-inspector [data-field="x"]');
   await xInput.fill("8");
 
   const diagEntry = page.locator(".diagnostics-entry[data-diagnostics-target]").first();
+  await page.locator("#project-diagnostics-drawer > summary").click();
   await expect(diagEntry).toBeVisible({ timeout: 5000 });
 
   await diagEntry.click();
@@ -290,6 +521,7 @@ test("diagnostics entry click навигирует к equipment row вне ко�
 
 test("keyboard Enter выбирает equipment row", async ({ page }) => {
   await page.goto("/");
+  await selectWorkspace(page, "Equipment");
   await page.locator("#add-equipment").click();
   const row = page.locator("[data-equipment-id]").first();
   await row.focus();
@@ -299,6 +531,7 @@ test("keyboard Enter выбирает equipment row", async ({ page }) => {
 
 test("keyboard selection сохраняет focus на equipment row", async ({ page }) => {
   await page.goto("/");
+  await selectWorkspace(page, "Equipment");
   await page.locator("#add-equipment").click();
   const row = page.locator("[data-equipment-id]").first();
   await row.focus();
@@ -309,6 +542,7 @@ test("keyboard selection сохраняет focus на equipment row", async ({ 
 
 test("selection не сохраняется в экспортируемом JSON", async ({ page }) => {
   await page.goto("/");
+  await selectWorkspace(page, "Equipment");
   await page.locator("#add-equipment").click();
   await page.locator("[data-equipment-id]").first().click();
 
@@ -321,6 +555,7 @@ test("selection не сохраняется в экспортируемом JSON
 test("3D camera zoom сохраняется после selection", async ({ page }) => {
   await enableE2EHooks(page);
   await page.goto("/");
+  await selectWorkspace(page, "Equipment");
   await page.locator("#add-equipment").click();
   await page.waitForSelector("#hull-scene-3d canvas");
 
@@ -356,6 +591,7 @@ test("3D camera zoom сохраняется после selection", async ({ page
 
 test("hover не вызывает перерисовку через projectEvaluationRuntime", async ({ page }) => {
   await page.goto("/");
+  await selectWorkspace(page, "Equipment");
   await page.locator("#add-equipment").click();
   await page.locator("#add-equipment").click();
 

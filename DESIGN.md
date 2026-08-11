@@ -116,9 +116,13 @@ The palette combines deep marine framing with quiet cold paper work surfaces and
 
 ## Layout
 
-The current layout is desktop-first but responsive: a two-column hero collapses to one column, 2D/3D panels sit side by side on wide screens and stack below `1220px`, form grids reduce from six columns to four, two, then one column.
+The current layout is a task-oriented engineering shell. The public hero is reduced to a compact product header in the operational view. Five workspace tabs expose Geometry, Equipment, Balance, Drawing, and Data; Geometry and Equipment share one persistent viewport host, while the other three remain compatibility surfaces.
 
-Workbench panels are first-level and collapsible. UX-1 workbench shell now adds an upper project toolbar, compact engineering summary, explicit workbench zones, grouped hull controls, and local zone headings for viewport, equipment, diagnostics, export, and data. The CAD-lite viewport increment adds a browser-local `3D` / `Боковой вид` / `2D + 3D` switcher, camera preset buttons, visible viewport summary, WebGL fallback status and keyboard equivalents. The layout remains desktop-first and responsive; split view is desktop-only and must not imply full CAD/CAE editing.
+The compact product header is progressive: it is visible on first entry, including the short action prompt, then collapses with the coordinate strip after the first workbench interaction. The existing Save / Load / Reset project actions become the first working row; this engagement state is browser-only presentation state and is not persisted.
+
+The Equipment workspace uses compact list / live viewport / contextual inspector on desktop. Selected diagnostics stay in the inspector and global diagnostics use a compact bottom drawer. Mobile keeps a smaller sticky viewport above form editing. The CAD-lite viewport retains browser-local `3D` / `Боковой вид` / `2D + 3D`, camera presets, WebGL fallback and keyboard controls; split view remains desktop-only.
+
+At desktop widths, all workspaces remain in normal document flow and may page-scroll when their content exceeds the window. Equipment keeps list, live viewport and inspector in one desktop row, with a responsive minimum canvas height so the complete hull remains usable; global diagnostics follow this row in flow and never overlay it. Geometry responds to its context-column container width, not only page breakpoints. All workspaces share one compact shell/header/tab/control density and a continuous dark background, with light paper reserved for panels and canvases. The compact density baseline is 34px controls, 32px secondary actions, a 36px task-tab row, 12px panel padding and 6-8px local gaps.
 
 ## Elevation & Depth
 
@@ -208,10 +212,10 @@ Shapes are precise and slightly technical: small-radius buttons and chips, mediu
 - Diagnostic amber/rose status colors.
 
 ### Visual Debt
-- Workbench density is lower after UX-1 shell grouping, but equipment rows and diagnostics are still dense for larger projects.
 - Public hero still needs final MVP demo-project captures and metadata polish.
-- Equipment rows and diagnostics are still dense for larger projects.
-- Equipment list behaves like a wide spreadsheet strip on desktop and a long form on mobile.
+- Large equipment collections still need list search/filtering and virtualized density evaluation.
+- The mobile shell uses horizontal tab scrolling and does not yet provide a dedicated compact workspace menu.
+- Balance, Drawing and Data still use compatibility layouts and need separate task-oriented redesign milestones.
 
 ### Missing Tokens
 - Surface elevation tokens beyond the two shadows.
@@ -227,6 +231,9 @@ Shapes are precise and slightly technical: small-radius buttons and chips, mediu
 - Implemented in the next UX-1 shell slice (since merged): project toolbar, compact engineering summary, workbench zones, grouped hull/method/calculation controls, clearer equipment/diagnostics/export boundaries, and targeted DOM/Playwright/encoding coverage.
 - Not implemented: CAD-lite viewport controls, camera presets, pointer picking, mobile-specific flow, public hero redesign, UI framework change, calculation formulas, `ProjectInputs`, JSON schema, migrations, or runtime `stale`/`running` state.
 - Implemented in UX-2 milestone: equipment selection (`WorkbenchInteractionState`), inspector, 2D/3D selection+hover overlays, central diagnostics queue with severity sorting and dedupe, delete confirmation, and mobile card responsiveness.
+- Implemented in Workbench Milestone 1: five workspace tabs, persistent Geometry/Equipment viewport, compact equipment list, contextual live editor, X/Y/Z nudge, selected/global diagnostics composition, X-Ray Equipment default, rapid-edit regression protection and responsive browser acceptance at 1600x900, 1280x800 and 390x844.
+- Corrected in Milestone 1.1: viewport-height desktop Equipment, scrollable document-flow Geometry, independent Equipment side-panel overflow, continuous shell background, compact viewport chrome, event-driven fit without nudge camera resets, container-aware Geometry controls and screenshot-backed density acceptance.
+- Corrected in Milestone 1.2: Equipment returned to reachable document scrolling, compact density was unified across all five workspaces, the viewport mode switch and shell chrome were reduced, and global diagnostics were moved into non-overlapping document flow.
 
 ### Owner Decisions Required
 - Whether the next UI goal is public MVP presentation, workbench clarity, CAD-lite interaction, or mobile demo/export.
