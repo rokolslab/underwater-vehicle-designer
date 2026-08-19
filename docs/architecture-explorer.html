@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Underwater Vehicle Designer — карта архитектуры</title>
+  <style>
+    :root { color-scheme: light; --ink:#132018; --muted:#5f6d64; --paper:#f7faf7; --panel:#fff; --line:#c9d3cb; --app:#166b52; --core:#145b8a; --adapter:#8b5716; --quality:#7652a5; --shared:#4e6070; --active:#e84720; --active-soft:#fff1ed; }
+    * { box-sizing:border-box; }
+    body { margin:0; min-width:320px; background:var(--paper); color:var(--ink); font:15px/1.45 Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+    header { max-width:1560px; margin:auto; padding:30px 28px 18px; }
+    h1 { margin:0; font-size:clamp(1.45rem,2.7vw,2.25rem); letter-spacing:-.035em; }
+    header p { margin:8px 0 0; color:var(--muted); max-width:850px; }
+    .legend { display:flex; flex-wrap:wrap; gap:10px 18px; margin-top:18px; color:var(--muted); font-size:.86rem; }
+    .legend span { display:flex; align-items:center; gap:7px; }
+    .dot { width:10px; height:10px; border-radius:50%; background:var(--c); }
+    .layout { max-width:1560px; margin:auto; padding:0 28px 34px; display:grid; grid-template-columns:minmax(0,1fr) minmax(280px,340px); gap:22px; align-items:start; }
+    .diagram-wrap, .flow-panel, .detail { background:var(--panel); border:1px solid var(--line); border-radius:16px; box-shadow:0 10px 28px rgba(27,54,38,.07); }
+    .diagram-wrap { position:relative; overflow:hidden; }
+    .diagram-top { padding:16px 18px 0; display:flex; justify-content:space-between; gap:12px; align-items:baseline; }
+    .diagram-top strong { font-size:.96rem; }
+    .diagram-top span { color:var(--muted); font-size:.82rem; }
+    svg { display:block; width:100%; height:auto; min-height:620px; }
+    .edge { stroke:var(--line); stroke-width:1.7; fill:none; opacity:.75; transition:.18s ease; }
+    .edge.active { stroke:var(--active); stroke-width:3.4; opacity:1; }
+    .edge.dim { opacity:.12; }
+    .node { cursor:pointer; outline:none; }
+    .node rect { fill:#fff; stroke:var(--color); stroke-width:1.7; rx:9; transition:.18s ease; }
+    .node .bar { fill:var(--color); stroke:none; }
+    .node text { fill:var(--ink); font-size:12px; font-weight:650; pointer-events:none; }
+    .node .path { fill:var(--muted); font-size:9.8px; font-weight:500; }
+    .node.active rect { fill:var(--active-soft); stroke:var(--active); stroke-width:3; }
+    .node.active .bar { fill:var(--active); }
+    .node.dim { opacity:.2; }
+    .node:hover rect, .node:focus rect { stroke-width:3; filter:drop-shadow(0 3px 4px rgba(10,40,25,.16)); }
+    .tooltip { position:absolute; z-index:5; max-width:310px; padding:11px 12px; color:#fff; background:#1e2d24; border-radius:9px; box-shadow:0 8px 24px rgba(0,0,0,.2); font-size:.82rem; pointer-events:none; opacity:0; transform:translateY(4px); transition:opacity .12s,transform .12s; }
+    .tooltip.visible { opacity:1; transform:translateY(0); }
+    .tooltip b { display:block; margin-bottom:4px; font-size:.9rem; }
+    .flow-panel { padding:18px; position:sticky; top:16px; }
+    .flow-panel h2, .detail h2 { font-size:1rem; margin:0; }
+    .flow-panel > p { color:var(--muted); font-size:.84rem; margin:7px 0 14px; }
+    .flow-list { display:grid; gap:8px; }
+    .flow-button { width:100%; text-align:left; padding:11px 12px; border:1px solid var(--line); border-radius:10px; background:#fff; color:var(--ink); cursor:pointer; font:inherit; font-size:.88rem; transition:.15s ease; }
+    .flow-button:hover, .flow-button:focus-visible { border-color:var(--app); background:#f0f8f3; }
+    .flow-button.active { color:#8b2616; border-color:var(--active); background:var(--active-soft); font-weight:650; }
+    .flow-button small { display:block; color:var(--muted); margin-top:3px; font-weight:400; }
+    .clear { appearance:none; margin-top:12px; padding:8px 10px; border:0; border-radius:8px; background:#e8efea; color:var(--ink); cursor:pointer; font:inherit; font-size:.83rem; }
+    .detail { grid-column:1 / -1; padding:18px; display:grid; grid-template-columns:minmax(180px,260px) 1fr; gap:22px; }
+    .detail p { margin:6px 0 0; color:var(--muted); }
+    .detail-meta { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
+    .detail-meta div { min-width:0; }
+    .detail-meta b { display:block; font-size:.76rem; color:var(--muted); font-weight:600; text-transform:uppercase; letter-spacing:.04em; }
+    .detail-meta span { display:block; margin-top:4px; overflow-wrap:anywhere; }
+    code { font:12px ui-monospace, SFMono-Regular, Menlo, monospace; }
+    @media (max-width:1050px) { .layout { grid-template-columns:1fr; } .flow-panel { position:static; } .flow-list { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+    @media (max-width:620px) { header,.layout { padding-left:14px; padding-right:14px; } .diagram-top { display:block; } svg { min-height:490px; } .flow-list { grid-template-columns:1fr; } .detail { grid-template-columns:1fr; } .detail-meta { grid-template-columns:1fr; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Карта архитектуры Underwater Vehicle Designer</h1>
+    <p>Реальная модульная карта frontend-only инженерного SPA. Выберите поток справа: его участники и связи будут выделены целиком. Нажмите узел, чтобы увидеть контракт и файлы.</p>
+    <div class="legend" aria-label="Легенда слоёв">
+      <span><i class="dot" style="--c:#166b52"></i>app / application</span><span><i class="dot" style="--c:#145b8a"></i>functional core</span><span><i class="dot" style="--c:#8b5716"></i>browser adapter</span><span><i class="dot" style="--c:#7652a5"></i>quality / delivery</span><span><i class="dot" style="--c:#4e6070"></i>shared / context</span>
+    </div>
+  </header>
+  <main class="layout">
+    <section class="diagram-wrap" aria-label="Интерактивная диаграмма архитектуры">
+      <div class="diagram-top"><strong>Runtime и репозиторные границы</strong><span>потоки направлены слева направо</span></div>
+      <div id="tooltip" class="tooltip" role="status" aria-live="polite"></div>
+      <svg id="diagram" viewBox="0 0 1260 770" role="img" aria-label="Диаграмма компонентов и зависимостей"></svg>
+    </section>
+    <aside class="flow-panel" aria-labelledby="flow-title">
+      <h2 id="flow-title">Потоки</h2>
+      <p>Поток подсвечивает все вовлечённые компоненты и их связи.</p>
+      <div id="flow-list" class="flow-list"></div>
+      <button id="clear" class="clear" type="button">Снять выделение</button>
+    </aside>
+    <section class="detail" aria-live="polite">
+      <div><h2 id="detail-title">Выберите компонент</h2><p id="detail-description">Наведите курсор или нажмите на узел диаграммы.</p></div>
+      <div id="detail-meta" class="detail-meta"></div>
+    </section>
+  </main>
+  <script>
+    const colors = { bootstrap:'#166b52', app:'#166b52', application:'#166b52', core:'#145b8a', adapter:'#8b5716', quality:'#7652a5', shared:'#4e6070', context:'#4e6070' };
+    const rawNodes = [
+      ['html-shell','HTML shell','bootstrap','index.html','Vite HTML shell; declares the workbench DOM contract and loads main.ts.'],
+      ['main','Composition root','app','src/app/main.ts','Wires DOM events, store, evaluation runtime, adapters, import/export and browser lifecycle.'],
+      ['app-state','Input controller','app','src/app/appState.ts','Reads/writes hull controls, applies interactive normalization and tracks lastEdited.'],
+      ['project-import','Import preparation','app','src/app/projectImport.ts + projectProjection.ts','Converts a parsed project DTO into canonical inputs and view state without a DOM round-trip.'],
+      ['view-interaction','View & interaction state','app','src/app/viewportMode.ts + ui/interactionState.ts','Owns view-only flags, responsive viewport preference and equipment hover/selection.'],
+      ['project-contracts','Contracts & normalization','application','src/application/project/{model,commands,defaults,normalize,ownership}.ts','Defines immutable ProjectInputs/Evaluation, commands, normalization policies and snapshot ownership.'],
+      ['reducer-store','Reducer & ProjectStore','application','src/application/project/{reducer,store}.ts','Applies immutable typed transitions and commits canonical ProjectInputs; production rendering is explicit.'],
+      ['derive','deriveProject','application','src/application/project/derive.ts','Pure calculation DAG: hull geometry, theoretical drawing, placement constraints and equipment balance.'],
+      ['evaluation-runtime','Evaluation publication runtime','app','src/app/projectEvaluationRuntime.ts','Publishes a coherent {inputsSnapshot, evaluation} only after derive succeeds; rerenders the last publication.'],
+      ['geometry-profile','Hull profile & modes','core','src/modules/geometry/{model,profile,current-formula,legacy-dsnp-pa,sections}.ts','Builds ProfileSnapshot for Basic Formula or legacy DSNP_PA traceability mode.'],
+      ['section-shape','SectionShape operations','core','src/modules/geometry/section-shape.ts','Ellipse seam: area, containment, normals, contour samples, waterline and buttock intersections.'],
+      ['theoretical-data','Theoretical drawing data','core','src/modules/geometry/theoretical-drawing.ts','Derives profile, half-breadth, waterline, buttock and contour data from ProfileSnapshot.'],
+      ['equipment-model','Equipment model & placement','core','src/modules/equipment/{model,placement-core,placement}.ts','Defines equipment forms, validation, volume/center helpers and immutable placement transitions.'],
+      ['constraints','Placement constraints','core','src/modules/equipment/constraints.ts','Checks validity, hull containment, length bounds and pairwise AABB intersections.'],
+      ['balance','Equipment balance & stability','core','src/modules/balance/{equipment-balance,stability,model}.ts','Calculates equipment-only CG/CB, forces, moment arms and warnings; not hull hydrostatics.'],
+      ['shared-coordinates','Coordinates & primitives','shared','src/shared/{body-coordinates,math,format,safe-id,logger}.ts','Body/SNAME-NED/Profile conversions and independent helpers; derive closure excludes logger.'],
+      ['canvas-rendering','2D Canvas adapters','adapter','src/modules/rendering/{canvas2d,theoretical-drawing}.ts','Renders profile, overlays, interaction highlights and theoretical drawing from published data.'],
+      ['three-rendering','Three.js scene & mesh','adapter','src/modules/rendering/{scene3d,mesh,equipment3d,coordinate-adapter,viewSettings}.ts','Samples shape contours, maps Body to Three.js and renders equipment, clipping and camera modes.'],
+      ['ui-adapters','DOM presentation adapters','adapter','src/modules/ui/*.ts','Renders equipment editors, diagnostics, metrics, station table, summary and scene controls.'],
+      ['json-persistence','Versioned JSON persistence','adapter','src/modules/persistence/{project-json,project-json-migrations}.ts','Builds v2 JSON; parses, migrates v1→v2 Body/SNAME-NED and normalizes persisted fields.'],
+      ['engineering-exports','CSV & SVG builders','adapter','src/modules/persistence/{csv,svg,theoretical-drawing-svg}.ts','Builds exports from published ProfileSnapshot/TheoreticalDrawing without recomputing engineering data.'],
+      ['browser-download','Browser download','adapter','src/modules/persistence/download.ts','Creates downloadable JSON, CSV and SVG browser files.'],
+      ['quality','Verification suite','quality','src/**/*.test.ts + tests/e2e + fixtures + scripts/check-encoding.mjs','Vitest, Playwright, dependency contracts, formula fixtures, migrations and encoding checks.'],
+      ['toolchain','Build & delivery','quality','package.json + Vite + Docker/Compose','Builds the SPA and supplies development, E2E and hardened production environments.'],
+      ['static-assets','Static assets & fonts','context','public/images/ + design-assets/fonts/','Hero imagery and local Cyrillic font families, bundled or served through the frontend toolchain.'],
+      ['documentation','Product & architecture docs','context','README.md + PRODUCT.md + DESIGN.md + TECHNICAL_SPEC.md + docs/ + .ai-factory/','Repository context, product scope, design direction, architecture rules and roadmap; not runtime.']
+    ];
+    const nodes = Object.fromEntries(rawNodes.map(([id,label,group,path,description]) => [id,{id,label,group,path,description}]));
+    const layout = {
+      'html-shell':[30,55], 'main':[190,55], 'app-state':[190,180], 'project-import':[190,305], 'view-interaction':[190,430], 'static-assets':[30,555], 'documentation':[30,650],
+      'project-contracts':[390,105], 'reducer-store':[390,230], 'evaluation-runtime':[390,355], 'derive':[580,230], 'shared-coordinates':[580,650],
+      'geometry-profile':[770,55], 'section-shape':[770,180], 'theoretical-data':[770,305], 'equipment-model':[770,430], 'constraints':[960,385], 'balance':[960,510],
+      'canvas-rendering':[1100,65], 'three-rendering':[1100,190], 'ui-adapters':[1100,315], 'json-persistence':[770,555], 'engineering-exports':[960,630], 'browser-download':[1100,630],
+      'quality':[390,555], 'toolchain':[190,555]
+    };
+    const edges = [
+      ['html-shell','main'],['main','app-state'],['app-state','project-contracts'],['main','project-contracts'],['project-contracts','reducer-store'],['reducer-store','evaluation-runtime'],['evaluation-runtime','derive'],['derive','geometry-profile'],['geometry-profile','section-shape'],['geometry-profile','theoretical-data'],['section-shape','theoretical-data'],['reducer-store','equipment-model'],['geometry-profile','constraints'],['equipment-model','constraints'],['equipment-model','balance'],['derive','constraints'],['derive','balance'],['derive','evaluation-runtime'],['evaluation-runtime','canvas-rendering'],['evaluation-runtime','three-rendering'],['evaluation-runtime','ui-adapters'],['view-interaction','evaluation-runtime'],['view-interaction','canvas-rendering'],['view-interaction','three-rendering'],['section-shape','three-rendering'],['shared-coordinates','geometry-profile'],['shared-coordinates','constraints'],['shared-coordinates','balance'],['shared-coordinates','three-rendering'],['main','project-import'],['project-import','json-persistence'],['json-persistence','project-contracts'],['project-import','reducer-store'],['project-import','view-interaction'],['reducer-store','json-persistence'],['view-interaction','json-persistence'],['json-persistence','browser-download'],['evaluation-runtime','engineering-exports'],['theoretical-data','engineering-exports'],['engineering-exports','browser-download'],['quality','geometry-profile'],['quality','project-contracts'],['quality','json-persistence'],['toolchain','html-shell'],['static-assets','toolchain'],['toolchain','quality'],['documentation','toolchain']
+    ];
+    const flows = [
+      {id:'canonical-update',label:'Canonical engineering update',short:'command → store → derive → publication → adapters',steps:['html-shell','main','app-state','project-contracts','reducer-store','evaluation-runtime','derive','geometry-profile','theoretical-data','constraints','balance','canvas-rendering','three-rendering','ui-adapters']},
+      {id:'json-import',label:'JSON import and migration',short:'file → parser/migration → ReplaceProject → render',steps:['main','project-import','json-persistence','project-contracts','view-interaction','reducer-store','evaluation-runtime','derive','canvas-rendering','three-rendering','ui-adapters']},
+      {id:'json-export',label:'JSON project export',short:'fresh inputs + view state; bypasses evaluation',steps:['main','reducer-store','view-interaction','json-persistence','browser-download']},
+      {id:'engineering-export',label:'CSV and SVG export',short:'last successful publication → builders → download',steps:['main','evaluation-runtime','engineering-exports','browser-download']},
+      {id:'view-only-refresh',label:'View-only refresh',short:'reuses last publication; no deriveProject()',steps:['main','view-interaction','evaluation-runtime','canvas-rendering','three-rendering','ui-adapters']},
+      {id:'three-mesh',label:'3D hull construction',short:'ProfileSnapshot + SectionShape + Body→Three → scene',steps:['evaluation-runtime','geometry-profile','section-shape','shared-coordinates','three-rendering']},
+      {id:'quality-delivery',label:'Build, verification and delivery',short:'docs → toolchain → tests → implementation',steps:['documentation','toolchain','quality','geometry-profile','project-contracts','json-persistence']}
+    ];
+    const svg = document.getElementById('diagram'); const tooltip = document.getElementById('tooltip'); const detailTitle = document.getElementById('detail-title'); const detailDescription = document.getElementById('detail-description'); const detailMeta = document.getElementById('detail-meta');
+    const nodeW=142, nodeH=70; let activeFlow=null; let selectedNode=null;
+    function endpoint(id) { const [x,y]=layout[id]; return {x:x+nodeW/2,y:y+nodeH/2}; }
+    function edgePath(from,to) { const a=endpoint(from), b=endpoint(to); const bend=Math.max(34,Math.abs(b.x-a.x)*.42); return `M ${a.x} ${a.y} C ${a.x+bend} ${a.y}, ${b.x-bend} ${b.y}, ${b.x} ${b.y}`; }
+    function esc(s) { return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c])); }
+    function render() {
+      const active = activeFlow ? new Set(activeFlow.steps) : null;
+      const pair = new Set(edges.map(([a,b])=>`${a}|${b}`));
+      svg.innerHTML = `<defs><marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0,0 L7,3.5 L0,7 z" fill="#c9d3cb"/></marker><marker id="arrow-active" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0,0 L7,3.5 L0,7 z" fill="#e84720"/></marker></defs>` +
+        edges.map(([a,b])=>{ const on=active && active.has(a) && active.has(b); const dim=active&&!on; return `<path class="edge ${on?'active':''} ${dim?'dim':''}" d="${edgePath(a,b)}" marker-end="url(#${on?'arrow-active':'arrow'})"/>`; }).join('') +
+        Object.values(nodes).map(n=>{ const [x,y]=layout[n.id]; const color=colors[n.group]; const lines=labelLines(n.label); const dim=active&&!active.has(n.id); const isSelected=selectedNode===n.id; return `<g class="node ${active&&active.has(n.id)?'active':''} ${dim?'dim':''} ${isSelected?'active':''}" data-id="${n.id}" role="button" tabindex="0" aria-label="${esc(n.label)}"><rect x="${x}" y="${y}" width="${nodeW}" height="${nodeH}" style="--color:${color}"/><rect class="bar" x="${x}" y="${y}" width="6" height="${nodeH}" style="--color:${color}"/><text x="${x+14}" y="${y+25}">${lines.map((l,i)=>`<tspan x="${x+14}" dy="${i?15:0}">${esc(l)}</tspan>`).join('')}</text><text class="path" x="${x+14}" y="${y+59}">${esc(shortPath(n.path))}</text></g>`; }).join('');
+      svg.querySelectorAll('.node').forEach(el=>{ const id=el.dataset.id; el.addEventListener('click',()=>selectNode(id)); el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();selectNode(id)}}); el.addEventListener('pointerenter',e=>showTip(id,e)); el.addEventListener('pointermove',e=>moveTip(e)); el.addEventListener('pointerleave',hideTip); });
+    }
+    function labelLines(label) { const parts=label.split(' '); const out=['']; for(const p of parts){ const last=out.length-1; if((out[last]+' '+p).trim().length>18&&out.length<2) out.push(p); else out[last]=(out[last]+' '+p).trim(); } return out; }
+    function shortPath(path) { const p=path.replace('src/',''); return p.length>24 ? p.slice(0,22)+'…' : p; }
+    function selectNode(id) { selectedNode=id; const n=nodes[id]; detailTitle.textContent=n.label; detailDescription.textContent=n.description; detailMeta.innerHTML=`<div><b>Слой</b><span>${esc(n.group)}</span></div><div><b>Файлы</b><span><code>${esc(n.path)}</code></span></div><div><b>Роль</b><span>${esc(roleFor(n.group))}</span></div>`; render(); }
+    function roleFor(group) { return ({app:'browser orchestration',application:'canonical state and pure application flow',core:'browser-free engineering calculation',adapter:'presentation, rendering or file I/O',quality:'verification and packaging',shared:'cross-cutting primitives',context:'repository context'})[group]; }
+    function showTip(id,event) { const n=nodes[id]; tooltip.innerHTML=`<b>${esc(n.label)}</b>${esc(n.description)}`; tooltip.classList.add('visible'); moveTip(event); }
+    function moveTip(event) { const box=svg.getBoundingClientRect(); const wrap=svg.parentElement.getBoundingClientRect(); let x=event.clientX-wrap.left+14; let y=event.clientY-wrap.top+14; x=Math.min(x,wrap.width-325); y=Math.min(y,wrap.height-105); tooltip.style.left=Math.max(8,x)+'px'; tooltip.style.top=Math.max(48,y)+'px'; }
+    function hideTip(){tooltip.classList.remove('visible');}
+    function renderFlows(){ const list=document.getElementById('flow-list'); list.innerHTML=flows.map(f=>`<button class="flow-button ${activeFlow?.id===f.id?'active':''}" type="button" data-flow="${f.id}">${esc(f.label)}<small>${esc(f.short)}</small></button>`).join(''); list.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{activeFlow=flows.find(f=>f.id===b.dataset.flow); selectedNode=null; detailTitle.textContent=activeFlow.label; detailDescription.textContent=activeFlow.short; detailMeta.innerHTML=`<div><b>Шагов</b><span>${activeFlow.steps.length}</span></div><div><b>Компоненты</b><span>${activeFlow.steps.map(id=>nodes[id].label).join(' → ')}</span></div><div><b>Граница</b><span>Подсветка основана на проверенных production-зависимостях.</span></div>`; render(); renderFlows(); })); }
+    document.getElementById('clear').addEventListener('click',()=>{activeFlow=null; selectedNode=null; detailTitle.textContent='Выберите компонент'; detailDescription.textContent='Наведите курсор или нажмите на узел диаграммы.'; detailMeta.innerHTML=''; render(); renderFlows();});
+    render(); renderFlows();
+  </script>
+</body>
+</html>

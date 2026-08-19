@@ -136,6 +136,8 @@ Underwater Vehicle Designer — браузерный инженерный инс
 | UI/UX Guide | `docs/ui-ux.md` | Интерфейс и UX-сценарии |
 | Calculations | `docs/calculations.md` | Геометрия, ограничения, баланс |
 | Architecture | `docs/architecture.md` | Модули и потоки данных |
+| Interactive Architecture Map | `docs/architecture-explorer.html` | Интерактивная карта модулей и потоков |
+| Architecture Agent Map | `docs/architecture-agent-map.json` | Машиночитаемый граф узлов, рёбер и потоков |
 | Data and Export | `docs/data-and-export.md` | JSON, CSV, SVG |
 | Testing | `docs/testing.md` | Тесты и smoke checks |
 | Docker Workflow | `docs/docker.md` | Docker и production smoke |

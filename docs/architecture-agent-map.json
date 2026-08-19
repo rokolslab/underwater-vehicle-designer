@@ -1,0 +1,357 @@
+{
+  "nodes": [
+    {
+      "id": "html-shell",
+      "label": "HTML shell",
+      "layer": "bootstrap",
+      "kind": "entry",
+      "paths": ["index.html"],
+      "responsibility": "Loads the Vite entrypoint and declares the workbench DOM contract.",
+      "inputs": ["browser document"],
+      "outputs": ["src/app/main.ts"]
+    },
+    {
+      "id": "main",
+      "label": "Composition root",
+      "layer": "app",
+      "kind": "orchestrator",
+      "paths": ["src/app/main.ts"],
+      "responsibility": "Wires typed DOM events, the project store, evaluation runtime, rendering adapters, imports, exports and browser lifecycle events.",
+      "inputs": ["DOM events", "files", "browser resize", "rendering status events"],
+      "outputs": ["ProjectCommand", "ProjectViewState changes", "adapter calls"]
+    },
+    {
+      "id": "app-state",
+      "label": "Input controller",
+      "layer": "app",
+      "kind": "adapter",
+      "paths": ["src/app/appState.ts"],
+      "responsibility": "Reads and writes hull controls, applies interactive normalization and tracks the last edited dimension.",
+      "inputs": ["hull control values"],
+      "outputs": ["normalized profile inputs"]
+    },
+    {
+      "id": "project-import",
+      "label": "Import preparation",
+      "layer": "app",
+      "kind": "adapter",
+      "paths": ["src/app/projectImport.ts", "src/app/projectProjection.ts"],
+      "responsibility": "Converts a parsed persistence DTO into canonical inputs plus view state without round-tripping through controls.",
+      "inputs": ["JSON parse result"],
+      "outputs": ["ProjectInputs", "ProjectViewState", "warnings"]
+    },
+    {
+      "id": "view-interaction",
+      "label": "View & interaction state",
+      "layer": "app",
+      "kind": "state",
+      "paths": ["src/app/projectProjection.ts", "src/app/viewportMode.ts", "src/modules/ui/interactionState.ts"],
+      "responsibility": "Owns grid/point flags, 3D settings, responsive viewport preference and selected/hovered equipment; it is separate from canonical engineering inputs.",
+      "inputs": ["view-only controls", "pointer and keyboard events"],
+      "outputs": ["ProjectViewState", "WorkbenchInteractionState"]
+    },
+    {
+      "id": "project-contracts",
+      "label": "Project contracts & normalization",
+      "layer": "application",
+      "kind": "contract",
+      "paths": ["src/application/project/model.ts", "src/application/project/commands.ts", "src/application/project/defaults.ts", "src/application/project/normalize.ts", "src/application/project/ownership.ts"],
+      "responsibility": "Defines immutable ProjectInputs, ProjectEvaluation and typed commands; shares normalization policies and snapshot ownership helpers.",
+      "inputs": ["raw profile values", "equipment and balance values"],
+      "outputs": ["normalized contracts", "frozen snapshots"]
+    },
+    {
+      "id": "reducer-store",
+      "label": "Reducer & ProjectStore",
+      "layer": "application",
+      "kind": "state",
+      "paths": ["src/application/project/reducer.ts", "src/application/project/store.ts"],
+      "responsibility": "Applies typed immutable transitions and commits the canonical ProjectInputs snapshot; it has no production render subscription.",
+      "inputs": ["ProjectCommand", "current ProjectInputs"],
+      "outputs": ["committed ProjectInputs"]
+    },
+    {
+      "id": "derive",
+      "label": "deriveProject",
+      "layer": "application",
+      "kind": "calculation",
+      "paths": ["src/application/project/derive.ts"],
+      "responsibility": "Builds the complete pure ProjectEvaluation DAG from canonical inputs: hull geometry, theoretical drawing, constraints and equipment balance.",
+      "inputs": ["ProjectInputs"],
+      "outputs": ["ProjectEvaluation"]
+    },
+    {
+      "id": "evaluation-runtime",
+      "label": "Evaluation publication runtime",
+      "layer": "app",
+      "kind": "state",
+      "paths": ["src/app/projectEvaluationRuntime.ts"],
+      "responsibility": "Publishes an atomic { inputsSnapshot, evaluation } pair only after derivation succeeds, and can rerender that last successful publication.",
+      "inputs": ["committed ProjectInputs", "deriveProject", "render callback"],
+      "outputs": ["ProjectEvaluationPublication"]
+    },
+    {
+      "id": "geometry-profile",
+      "label": "Hull profile & modes",
+      "layer": "functional core",
+      "kind": "calculation",
+      "paths": ["src/modules/geometry/model.ts", "src/modules/geometry/profile.ts", "src/modules/geometry/current-formula.ts", "src/modules/geometry/legacy-dsnp-pa.ts", "src/modules/geometry/sections.ts"],
+      "responsibility": "Creates a ProfileSnapshot for the current formula or legacy DSNP_PA traceability mode, including smooth points, stations and extents.",
+      "inputs": ["normalized geometry profile inputs"],
+      "outputs": ["ProfileSnapshot"]
+    },
+    {
+      "id": "section-shape",
+      "label": "SectionShape operations",
+      "layer": "functional core",
+      "kind": "calculation",
+      "paths": ["src/modules/geometry/section-shape.ts"],
+      "responsibility": "Provides the current ellipse-only shape seam: area, containment, normals, contour sampling, waterline and buttock intersections.",
+      "inputs": ["SectionShape", "section points"],
+      "outputs": ["shape-derived extents and contours"]
+    },
+    {
+      "id": "theoretical-data",
+      "label": "Theoretical drawing data",
+      "layer": "functional core",
+      "kind": "calculation",
+      "paths": ["src/modules/geometry/theoretical-drawing.ts"],
+      "responsibility": "Derives profile, half-breadth, waterline, buttock and section-contour data from ProfileSnapshot using SectionShape operations.",
+      "inputs": ["ProfileSnapshot", "SectionShape operations"],
+      "outputs": ["TheoreticalDrawing"]
+    },
+    {
+      "id": "equipment-model",
+      "label": "Equipment model & placement",
+      "layer": "functional core",
+      "kind": "calculation",
+      "paths": ["src/modules/equipment/model.ts", "src/modules/equipment/placement-core.ts", "src/modules/equipment/placement.ts"],
+      "responsibility": "Defines sphere, cylinder and box equipment, validation, volume/center helpers and immutable placement transitions.",
+      "inputs": ["equipment commands", "equipment data"],
+      "outputs": ["EquipmentItem collection"]
+    },
+    {
+      "id": "constraints",
+      "label": "Placement constraints",
+      "layer": "functional core",
+      "kind": "calculation",
+      "paths": ["src/modules/equipment/constraints.ts"],
+      "responsibility": "Checks equipment validity, hull containment, longitudinal bounds and pairwise AABB intersections against the derived profile.",
+      "inputs": ["ProfileSnapshot", "EquipmentItem collection"],
+      "outputs": ["EquipmentConstraintReport"]
+    },
+    {
+      "id": "balance",
+      "label": "Equipment balance & stability",
+      "layer": "functional core",
+      "kind": "calculation",
+      "paths": ["src/modules/balance/model.ts", "src/modules/balance/equipment-balance.ts", "src/modules/balance/stability.ts", "src/modules/balance/center-of-buoyancy.ts"],
+      "responsibility": "Calculates equipment-only CG/CB, forces, moment arms and stability diagnostics. The legacy hull center-of-buoyancy helper is separate and not used by deriveProject.",
+      "inputs": ["EquipmentItem collection", "water density", "gravity"],
+      "outputs": ["EquipmentBalanceResult", "warnings"]
+    },
+    {
+      "id": "shared-coordinates",
+      "label": "Shared coordinates & primitives",
+      "layer": "shared",
+      "kind": "contract",
+      "paths": ["src/shared/body-coordinates.ts", "src/shared/math.ts", "src/shared/format.ts", "src/shared/safe-id.ts", "src/shared/logger.ts"],
+      "responsibility": "Supplies Body/SNAME-NED and Profile conversions, math/format/id helpers and boundary logging. The pure derive closure excludes logger.",
+      "inputs": ["domain values"],
+      "outputs": ["coordinate conversions", "shared primitives"]
+    },
+    {
+      "id": "canvas-rendering",
+      "label": "2D Canvas adapters",
+      "layer": "browser adapter",
+      "kind": "renderer",
+      "paths": ["src/modules/rendering/canvas2d.ts", "src/modules/rendering/theoretical-drawing.ts"],
+      "responsibility": "Renders the side profile, equipment overlays, interaction highlights and theoretical drawing into Canvas without recalculating engineering data.",
+      "inputs": ["ProfileSnapshot", "TheoreticalDrawing", "equipment", "constraints", "view/interaction state"],
+      "outputs": ["Canvas 2D"]
+    },
+    {
+      "id": "three-rendering",
+      "label": "Three.js scene & mesh",
+      "layer": "browser adapter",
+      "kind": "renderer",
+      "paths": ["src/modules/rendering/scene3d.ts", "src/modules/rendering/mesh.ts", "src/modules/rendering/equipment3d.ts", "src/modules/rendering/coordinate-adapter.ts", "src/modules/rendering/model.ts", "src/modules/rendering/viewSettings.ts", "src/modules/rendering/statusColors.ts"],
+      "responsibility": "Samples shape contours into hull mesh data, maps Body coordinates to Three.js, renders equipment and applies X-ray/cutaway/camera settings.",
+      "inputs": ["ProfileSnapshot", "equipment", "constraints", "scene settings", "interaction state"],
+      "outputs": ["WebGL/Three.js scene", "status events"]
+    },
+    {
+      "id": "ui-adapters",
+      "label": "DOM presentation adapters",
+      "layer": "browser adapter",
+      "kind": "renderer",
+      "paths": ["src/modules/ui/controls.ts", "src/modules/ui/equipment.ts", "src/modules/ui/equipmentInspector.ts", "src/modules/ui/diagnostics.ts", "src/modules/ui/metrics.ts", "src/modules/ui/table.ts", "src/modules/ui/workbenchSummary.ts", "src/modules/ui/scene3dControls.ts", "src/modules/ui/viewportModeControls.ts", "src/modules/ui/statusTokens.ts"],
+      "responsibility": "Renders controls, equipment editor/inspector, diagnostics, balance metrics, station table, summary and view controls from published data.",
+      "inputs": ["ProjectEvaluationPublication", "view/interaction state"],
+      "outputs": ["updated DOM"]
+    },
+    {
+      "id": "json-persistence",
+      "label": "Versioned JSON persistence",
+      "layer": "browser adapter",
+      "kind": "persistence",
+      "paths": ["src/modules/persistence/project-json.ts", "src/modules/persistence/project-json-migrations.ts"],
+      "responsibility": "Builds schema v2 JSON and parses v1/v2 payloads, performs v1→v2 Body/SNAME-NED migration and normalizes persisted fields.",
+      "inputs": ["SerializableProjectState", "JSON text"],
+      "outputs": ["JSON text", "normalized SerializableProjectState", "warnings"]
+    },
+    {
+      "id": "engineering-exports",
+      "label": "CSV & SVG builders",
+      "layer": "browser adapter",
+      "kind": "persistence",
+      "paths": ["src/modules/persistence/csv.ts", "src/modules/persistence/svg.ts", "src/modules/persistence/theoretical-drawing-svg.ts"],
+      "responsibility": "Builds CSV station coordinates and SVG profile/theoretical-drawing artifacts from already-derived geometry or drawing data.",
+      "inputs": ["ProfileSnapshot", "TheoreticalDrawing"],
+      "outputs": ["CSV/SVG text"]
+    },
+    {
+      "id": "browser-download",
+      "label": "Browser file download",
+      "layer": "browser adapter",
+      "kind": "adapter",
+      "paths": ["src/modules/persistence/download.ts"],
+      "responsibility": "Turns prepared JSON, CSV or SVG text into a browser download.",
+      "inputs": ["filename", "MIME type", "text"],
+      "outputs": ["downloaded file"]
+    },
+    {
+      "id": "quality",
+      "label": "Verification suite",
+      "layer": "quality",
+      "kind": "verification",
+      "paths": ["src/**/*.test.ts", "tests/e2e/import-export.spec.ts", "tests/fixtures/*.json", "formula.xlsx", "formula.xls", "scripts/check-encoding.mjs"],
+      "responsibility": "Covers pure calculations, dependency boundaries, adapters, persistence migrations and browser import/export smoke paths; spreadsheet fixtures preserve formula regressions.",
+      "inputs": ["source modules", "fixtures"],
+      "outputs": ["Vitest/Playwright/encoding results"]
+    },
+    {
+      "id": "toolchain",
+      "label": "Build & delivery toolchain",
+      "layer": "delivery",
+      "kind": "platform",
+      "paths": ["package.json", "vite.config.ts", "playwright.config.ts", "Dockerfile", "compose.yml", "compose.override.yml", "compose.production.yml", "compose.e2e.yml", "docker/nginx/default.conf"],
+      "responsibility": "Builds the Vite SPA, runs test commands and provides Docker development, E2E and hardened production configurations.",
+      "inputs": ["TypeScript source", "static assets"],
+      "outputs": ["browser bundle", "containers", "test runners"]
+    },
+    {
+      "id": "static-assets",
+      "label": "Static assets & fonts",
+      "layer": "repository context",
+      "kind": "asset",
+      "paths": ["public/images/hero-hull-render.png", "design-assets/fonts/"],
+      "responsibility": "Provides the public hero image and locally stored Cyrillic font families used by the product/design surface; assets are bundled or served by the frontend toolchain.",
+      "inputs": ["design assets"],
+      "outputs": ["browser-delivered static resources"]
+    },
+    {
+      "id": "documentation",
+      "label": "Product & architecture docs",
+      "layer": "repository context",
+      "kind": "documentation",
+      "paths": ["README.md", "PRODUCT.md", "DESIGN.md", "TECHNICAL_SPEC.md", "docs/", ".ai-factory/", "AGENTS.md"],
+      "responsibility": "Records product scope, engineering constraints, UX direction, current architecture and planned evolution; it does not participate in the application runtime.",
+      "inputs": ["repository decisions", "implementation"],
+      "outputs": ["human and agent context"]
+    }
+  ],
+  "edges": [
+    {"from": "html-shell", "to": "main", "label": "loads"},
+    {"from": "main", "to": "app-state", "label": "binds controls"},
+    {"from": "app-state", "to": "project-contracts", "label": "normalizes profile"},
+    {"from": "main", "to": "project-contracts", "label": "creates commands"},
+    {"from": "project-contracts", "to": "reducer-store", "label": "typed command + snapshots"},
+    {"from": "reducer-store", "to": "evaluation-runtime", "label": "explicit commit after change"},
+    {"from": "evaluation-runtime", "to": "derive", "label": "derives"},
+    {"from": "derive", "to": "geometry-profile", "label": "builds hull geometry"},
+    {"from": "geometry-profile", "to": "section-shape", "label": "carries shapes"},
+    {"from": "geometry-profile", "to": "theoretical-data", "label": "ProfileSnapshot"},
+    {"from": "section-shape", "to": "theoretical-data", "label": "contours/intersections"},
+    {"from": "reducer-store", "to": "equipment-model", "label": "placement transitions"},
+    {"from": "geometry-profile", "to": "constraints", "label": "hull envelope"},
+    {"from": "equipment-model", "to": "constraints", "label": "equipment"},
+    {"from": "equipment-model", "to": "balance", "label": "equipment"},
+    {"from": "derive", "to": "constraints", "label": "evaluates"},
+    {"from": "derive", "to": "balance", "label": "calculates"},
+    {"from": "derive", "to": "evaluation-runtime", "label": "ProjectEvaluation"},
+    {"from": "evaluation-runtime", "to": "canvas-rendering", "label": "published geometry/drawing"},
+    {"from": "evaluation-runtime", "to": "three-rendering", "label": "published geometry/equipment"},
+    {"from": "evaluation-runtime", "to": "ui-adapters", "label": "published reports"},
+    {"from": "view-interaction", "to": "evaluation-runtime", "label": "rerender only"},
+    {"from": "view-interaction", "to": "canvas-rendering", "label": "grid & selection"},
+    {"from": "view-interaction", "to": "three-rendering", "label": "scene & selection"},
+    {"from": "section-shape", "to": "three-rendering", "label": "sampled contours"},
+    {"from": "shared-coordinates", "to": "geometry-profile", "label": "shared primitives"},
+    {"from": "shared-coordinates", "to": "constraints", "label": "Body/Profile conversion"},
+    {"from": "shared-coordinates", "to": "balance", "label": "Body vectors"},
+    {"from": "shared-coordinates", "to": "three-rendering", "label": "Body→Three adapter"},
+    {"from": "main", "to": "project-import", "label": "file reader callback"},
+    {"from": "project-import", "to": "json-persistence", "label": "parses through"},
+    {"from": "json-persistence", "to": "project-contracts", "label": "shared normalization"},
+    {"from": "project-import", "to": "reducer-store", "label": "ReplaceProject"},
+    {"from": "project-import", "to": "view-interaction", "label": "replaces view state"},
+    {"from": "reducer-store", "to": "json-persistence", "label": "fresh inputs via projection"},
+    {"from": "view-interaction", "to": "json-persistence", "label": "fresh view state"},
+    {"from": "json-persistence", "to": "browser-download", "label": "project JSON"},
+    {"from": "evaluation-runtime", "to": "engineering-exports", "label": "last successful publication"},
+    {"from": "theoretical-data", "to": "engineering-exports", "label": "TheoreticalDrawing"},
+    {"from": "engineering-exports", "to": "browser-download", "label": "CSV/SVG"},
+    {"from": "quality", "to": "geometry-profile", "label": "regression tests"},
+    {"from": "quality", "to": "project-contracts", "label": "boundary tests"},
+    {"from": "quality", "to": "json-persistence", "label": "migration tests"},
+    {"from": "toolchain", "to": "html-shell", "label": "bundles"},
+    {"from": "static-assets", "to": "toolchain", "label": "bundled/served by"},
+    {"from": "toolchain", "to": "quality", "label": "runs"},
+    {"from": "documentation", "to": "toolchain", "label": "operational guidance"}
+  ],
+  "flows": [
+    {
+      "id": "canonical-update",
+      "label": "Canonical engineering update",
+      "description": "A profile, equipment or balance mutation is normalized, committed once, derived once and rendered from one coherent publication.",
+      "steps": ["html-shell", "main", "app-state", "project-contracts", "reducer-store", "evaluation-runtime", "derive", "geometry-profile", "theoretical-data", "constraints", "balance", "evaluation-runtime", "canvas-rendering", "three-rendering", "ui-adapters"]
+    },
+    {
+      "id": "json-import",
+      "label": "JSON import and migration",
+      "description": "A file is decoded, schema-checked, migrated from v1 if necessary, normalized and atomically prepared before ReplaceProject is dispatched.",
+      "steps": ["main", "project-import", "json-persistence", "project-contracts", "project-import", "view-interaction", "reducer-store", "evaluation-runtime", "derive", "canvas-rendering", "three-rendering", "ui-adapters"]
+    },
+    {
+      "id": "json-export",
+      "label": "JSON project export",
+      "description": "JSON deliberately serializes the freshest canonical inputs and view settings rather than a derived evaluation.",
+      "steps": ["main", "reducer-store", "view-interaction", "json-persistence", "browser-download"]
+    },
+    {
+      "id": "engineering-export",
+      "label": "CSV and SVG export",
+      "description": "Engineering exports use the last successfully published evaluation, so geometry is not recalculated by export adapters.",
+      "steps": ["main", "evaluation-runtime", "engineering-exports", "browser-download"]
+    },
+    {
+      "id": "view-only-refresh",
+      "label": "View-only refresh",
+      "description": "Grid, point, 3D setting, viewport, resize and selection events reuse the last publication or rendering adapter methods without rerunning deriveProject.",
+      "steps": ["main", "view-interaction", "evaluation-runtime", "canvas-rendering", "three-rendering", "ui-adapters"]
+    },
+    {
+      "id": "three-mesh",
+      "label": "3D hull construction",
+      "description": "The 3D adapter samples SectionShape contours from ProfileSnapshot, transforms Body coordinates into Three.js coordinates and combines equipment/status information in the scene.",
+      "steps": ["evaluation-runtime", "geometry-profile", "section-shape", "shared-coordinates", "three-rendering"]
+    },
+    {
+      "id": "quality-delivery",
+      "label": "Build, verification and delivery",
+      "description": "Vite/TypeScript builds the SPA; Vitest, Playwright, formula fixtures and encoding checks verify behavior; Docker Compose packages development and production workflows.",
+      "steps": ["documentation", "toolchain", "quality", "geometry-profile", "project-contracts", "json-persistence"]
+    }
+  ]
+}
